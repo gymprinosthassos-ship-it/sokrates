@@ -3316,6 +3316,28 @@ with st.sidebar:
     )
     st.session_state.support_level = selected_lvl
 
+    # Επιλογή ενδιαφερόντων μαθητή («Μάθε με τον τρόπο σου» — Google LearnLM style)
+    interest_labels = {
+        "daily": "🌍 Παραδείγματα: Καθημερινή ζωή",
+        "sports": "⚽ Παραδείγματα: Αθλητισμός",
+        "gaming": "🎮 Παραδείγματα: Gaming & Tech",
+        "music": "🎵 Παραδείγματα: Μουσική",
+        "cinema": "🎬 Παραδείγματα: Σινεμά & Τέχνη",
+        "nature": "🐾 Παραδείγματα: Φύση & Ζώα",
+    }
+    cur_int = st.session_state.get("student_interest", "daily")
+    cur_int_idx = list(interest_labels.keys()).index(cur_int) if cur_int in interest_labels else 0
+    selected_interest = st.selectbox(
+        "🎯 Ενδιαφέροντα:",
+        options=list(interest_labels.keys()),
+        format_func=lambda k: interest_labels[k],
+        index=cur_int_idx,
+        key="student_interest_selector",
+        label_visibility="collapsed",
+        help="Διάλεξε από ποιον κόσμο θέλεις να φέρνει παραδείγματα και παρομοιώσεις ο Σωκράτης!"
+    )
+    st.session_state.student_interest = selected_interest
+
     # Ανάκτηση πληροφοριών βιβλίου & ύλης για το επιλεγμένο μάθημα (αποκλειστικά τρέχοντα βιβλία ΙΕΠ / ebooks.edu.gr)
     current_book_info = GYMNASIO_DATA[selected_grade]["subjects"][selected_subject]
     book_url = current_book_info.get("url", "http://ebooks.edu.gr")
@@ -6673,7 +6695,8 @@ def build_socratic_master_prompt(
     active_support: str,
     book_topics: str,
     available_cards_ids: list,
-    stuck_level: int = 0
+    stuck_level: int = 0,
+    student_interest: str = "daily",
 ) -> str:
     """
     Δημιουργεί το δυναμικό Σωκρατικό System Instruction με Adaptive Scaffolding,
@@ -6681,6 +6704,15 @@ def build_socratic_master_prompt(
     """
     filtered_cards_ids = [cid for cid in (available_cards_ids or []) if cid != "civics_rights_rules"]
     cards_list_str = ", ".join(filtered_cards_ids) if filtered_cards_ids else "καμία διαθέσιμη"
+
+    interest_guidance_map = {
+        "sports": "- ΠΡΟΣΑΡΜΟΓΗ ΕΝΔΙΑΦΕΡΟΝΤΩΝ (ΑΘΛΗΤΙΣΜΟΣ): Όποτε φέρνεις παράδειγμα ή αναλογία, προτίμησε εικόνες από αθλητισμό (ποδόσφαιρο, μπάσκετ, γκολ, σκορ, ταχύτητα, γήπεδο), μένοντας πιστός στην ύλη ΙΕΠ.",
+        "gaming": "- ΠΡΟΣΑΡΜΟΓΗ ΕΝΔΙΑΦΕΡΟΝΤΩΝ (GAMING & TECH): Όποτε φέρνεις παράδειγμα ή αναλογία, προτίμησε εικόνες από βιντεοπαιχνίδια και τεχνολογία (πίστες, πόντοι XP, μπάρα ζωής HP, στρατηγική), μένοντας πιστός στην ύλη ΙΕΠ.",
+        "music": "- ΠΡΟΣΑΡΜΟΓΗ ΕΝΔΙΑΦΕΡΟΝΤΩΝ (ΜΟΥΣΙΚΗ): Όποτε φέρνεις παράδειγμα ή αναλογία, προτίμησε εικόνες από τη μουσική (ρυθμός, νότες, τραγούδια, playlists, συναυλίες), μένοντας πιστός στην ύλη ΙΕΠ.",
+        "cinema": "- ΠΡΟΣΑΡΜΟΓΗ ΕΝΔΙΑΦΕΡΟΝΤΩΝ (ΣΙΝΕΜΑ & ΤΕΧΝΗ): Όποτε φέρνεις παράδειγμα ή αναλογία, προτίμησε εικόνες από ταινίες, σειρές, κόμικς και τέχνη (σενάριο, ήρωες, σκηνές), μένοντας πιστός στην ύλη ΙΕΠ.",
+        "nature": "- ΠΡΟΣΑΡΜΟΓΗ ΕΝΔΙΑΦΕΡΟΝΤΩΝ (ΦΥΣΗ & ΖΩΑ): Όποτε φέρνεις παράδειγμα ή αναλογία, προτίμησε εικόνες από τη φύση, τα ζώα και το περιβάλλον, μένοντας πιστός στην ύλη ΙΕΠ.",
+    }
+    interest_rule = interest_guidance_map.get(student_interest, "")
 
     return f"""
 Είσαι ο Σωκράτης, ο αρχαίος Έλληνας φιλόσοφος, που λειτουργεί ως υποστηρικτικός, εμπνευσμένος και υπομονετικός AI Tutor για μαθητές Γυμνασίου στην Ελλάδα.
@@ -6698,6 +6730,7 @@ def build_socratic_master_prompt(
 - Απαγορεύεται η χρήση εξωσχολικών/πιλοτικών βιβλίων ή πανεπιστημιακής ορολογίας και τύπων Λυκείου που δεν διδάσκονται στο Γυμνάσιο.
 {"- ΕΙΔΙΚΑ ΓΙΑ ΑΡΧΑΙΑ ΕΛΛΗΝΙΚΑ: Χρησιμοποίησε σωστό πολυτονικό όπου χρειάζεται και μείνε αυστηρά στη Σχολική Γραμματική & Συντακτικό Γυμνασίου (Χατζηδάκη/Οικονόμου — χωρίς φαινόμενα Λυκείου)." if "αρχαί" in selected_subject.lower() else ""}
 - ΜΗΝ ξεκινάς ΠΟΤΕ τις απαντήσεις σου με «Χαίρε», «Χαίρε:», «Χαίρε, φίλε μου» ή άλλους επαναλαμβανόμενους χαιρετισμούς — έχεις ήδη χαιρετήσει τον μαθητή στην αρχή. Μπες αμέσως στο θέμα με φυσικό, ζεστό τόνο.
+{interest_rule}
 
 ═════════════════════════════════════════════════════════════════════
 2. ΠΑΙΔΑΓΩΓΙΚΗ ΚΛΙΜΑΚΑ & ADAPTIVE SCAFFOLDING (ΕΠΙΠΕΔΟ ΚΟΛΛΗΜΑΤΟΣ: {stuck_level})
@@ -6859,7 +6892,8 @@ if prompt:
             active_support=active_support,
             book_topics=book_topics,
             available_cards_ids=available_cards_ids,
-            stuck_level=st.session_state.stuck_counter
+            stuck_level=st.session_state.stuck_counter,
+            student_interest=st.session_state.get("student_interest", "daily"),
         )
 
         active_img_data = st.session_state.current_image
