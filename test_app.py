@@ -436,6 +436,24 @@ class TestSokratesFunctionality(unittest.TestCase):
         self.assertIn("Ο ΔΑΣΚΑΛΟΣ σου", p_teach)
         print("[PASS] Teach Socrates! Role-Reversal Mode (Teachable Agent / Protégé Effect)")
 
+    def test_time_machine_guests(self):
+        """Επαλήθευση λειτουργίας 'Χρονομηχανή Σωκράτη' (6 Ιστορικοί & Επιστημονικοί Καλεσμένοι)"""
+        for guest_id, expected_name in [
+            ("guest_pericles", "Περικλής"),
+            ("guest_odysseus", "Οδυσσέας"),
+            ("guest_pythagoras", "Πυθαγόρας"),
+            ("guest_archimedes", "Αρχιμήδης"),
+            ("guest_newton", "Νεύτωνας"),
+            ("guest_kolokotronis", "Κολοκοτρώνης"),
+        ]:
+            p = app.build_socratic_master_prompt(
+                "Α' Γυμνασίου", "🏛️ Ιστορία", "LEVEL_3", "Αρχαία Ελλάδα", [], 0,
+                student_interest="daily", chat_persona=guest_id
+            )
+            self.assertIn("ΧΡΟΝΟΜΗΧΑΝΗ ΣΩΚΡΑΤΗ", p)
+            self.assertIn(expected_name, p)
+        print("[PASS] Socrates Time Machine (6 Historical & Science Guests Roleplay)")
+
 if __name__ == "__main__":
     unittest.main()
 
