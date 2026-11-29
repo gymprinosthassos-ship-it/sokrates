@@ -463,6 +463,19 @@ class TestSokratesFunctionality(unittest.TestCase):
         self.assertIn("Πυθαγόρειο Θεώρημα", get_lab_html("pythagoras_lab"))
         print("[PASS] 3 Interactive HTML/JS Mini-Labs (Equation Balance, Fractions, Pythagoras)")
 
+    def test_live_classroom_radar_and_coop(self):
+        """Επαλήθευση Ζωντανού Ραντάρ Τάξης & Ομαδικού Στόχου 45' (100% ανώνυμο, GDPR)"""
+        app.reset_classroom_coop(20)
+        app.report_tablet_pulse("Tablet #T001", "Α' Γυμνασίου", "📐 Μαθηματικά", "classic", 40, 0, add_coop_step=1)
+        app.report_tablet_pulse("Tablet #T002", "Α' Γυμνασίου", "📐 Μαθηματικά", "classic", 20, 3, add_coop_step=1)
+        tabs, prog, goal = app.get_live_classroom_radar()
+        self.assertGreaterEqual(len(tabs), 2)
+        # Το κολλημένο tablet (stuck_counter=3) πρέπει να εμφανίζεται ΠΡΩΤΟ!
+        self.assertEqual(tabs[0]["id"], "Tablet #T002")
+        self.assertEqual(prog, 2)
+        self.assertEqual(goal, 20)
+        print("[PASS] Live Classroom Radar (Stuck-First Priority) & 45' Class Co-op Goal")
+
 if __name__ == "__main__":
     unittest.main()
 

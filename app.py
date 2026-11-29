@@ -1799,7 +1799,65 @@ def format_misconceptions_markdown(records: list) -> str:
 @st.cache_resource(show_spinner=False)
 def get_shared_classroom_store() -> dict:
     """Κοινή μνήμη τάξης στον διακομιστή: σε κάθε νέο άνοιγμα ξεκινά ΚΛΕΙΔΩΜΕΝΟ (study_goal 0/3)."""
-    return {"duel_policy": "study_goal", "unlocked_all_ts": 0.0}
+    return {
+        "duel_policy": "study_goal",
+        "unlocked_all_ts": 0.0,
+        "live_tablets": {},
+        "coop_progress": 0,
+        "coop_goal": 25,
+    }
+
+def report_tablet_pulse(
+    tablet_id: str,
+    grade: str,
+    subject: str,
+    persona: str,
+    effort_score: int,
+    stuck_counter: int,
+    add_coop_step: int = 0,
+):
+    """Καταγράφει ανώνυμο σφυγμό (GDPR) ενός ενεργού tablet στο Ζωντανό Ραντάρ Τάξης."""
+    if not tablet_id:
+        return
+    store = get_shared_classroom_store()
+    tablets = store.setdefault("live_tablets", {})
+    now = time.time()
+    # Αυτόματος καθαρισμός ανενεργών tablets (>45 λεπτά — 1 διδακτική ώρα, GDPR)
+    stale_ids = [tid for tid, info in list(tablets.items()) if (now - float(info.get("ts", 0))) > 45 * 60]
+    for tid in stale_ids:
+        tablets.pop(tid, None)
+    tablets[tablet_id] = {
+        "id": tablet_id,
+        "grade": grade,
+        "subject": subject,
+        "persona": persona,
+        "effort_score": int(effort_score),
+        "stuck_counter": int(stuck_counter),
+        "ts": now,
+    }
+    if add_coop_step > 0:
+        store["coop_progress"] = int(store.get("coop_progress", 0)) + int(add_coop_step)
+
+def get_live_classroom_radar():
+    """Επιστρέφει τα ενεργά tablets (με τα κολλημένα πρώτα) και την πρόοδο του Ομαδικού Στόχου."""
+    store = get_shared_classroom_store()
+    tablets = store.setdefault("live_tablets", {})
+    now = time.time()
+    active = []
+    for tid, info in list(tablets.items()):
+        if (now - float(info.get("ts", 0))) <= 45 * 60:
+            active.append(info)
+        else:
+            tablets.pop(tid, None)
+    active.sort(key=lambda x: (-int(x.get("stuck_counter", 0)), -float(x.get("ts", 0))))
+    return active, int(store.get("coop_progress", 0)), int(store.get("coop_goal", 25))
+
+def reset_classroom_coop(new_goal: int = None):
+    """Μηδενίζει τον Ομαδικό Στόχο Τάξης για τη νέα διδακτική ώρα."""
+    store = get_shared_classroom_store()
+    store["coop_progress"] = 0
+    if new_goal is not None and int(new_goal) >= 5:
+        store["coop_goal"] = int(new_goal)
 
 def load_duel_policy() -> str:
     """Επιστρέφει τη ρύθμιση Καθηγητή: 'study_goal' (προεπιλογή κλειδωμένο) | 'unlocked_all' | 'disabled'."""
@@ -4156,12 +4214,13 @@ if st.session_state.active_mode == "teacher":
             st.toast(f"✅ Ρύθμιση Παιχνιδιών & Κουίζ: {duel_pol_labels[chosen_pol]}")
             st.rerun()
 
-    tab_worksheets, tab_simplifier, tab_eval, tab_lesson, tab_misconceptions = st.tabs([
+    tab_worksheets, tab_simplifier, tab_eval, tab_lesson, tab_misconceptions, tab_radar = st.tabs([
         "📝 Φύλλα Εργασίας",
         "✂️ Απλοποιητής",
         "📊 Αποτίμηση",
         "🎬 Παρουσίαση 45'",
         "🗺️ Παρανοήσεις",
+        "📡 Ζωντανό Ραντάρ",
     ])
 
     # ==========================================================
@@ -4958,6 +5017,80 @@ if st.session_state.active_mode == "teacher":
                 save_misconceptions_log(current_recs)
                 st.success(f"✅ Η συγχώνευση ολοκληρώθηκε! Προστέθηκαν **{total_added}** νέες μοναδικές καταγραφές (σύνολο: {len(current_recs)}).")
                 st.rerun()
+
+    # ==========================================================
+    # ΚΑΡΤΕΛΑ 6: 📡 ΖΩΝΤΑΝΟ ΡΑΝΤΑΡ ΤΑΞΗΣ & 🏆 ΟΜΑΔΙΚΟΣ ΣΤΟΧΟΣ 45'
+    # ==========================================================
+    with tab_radar:
+        col_r_h, col_r_ref = st.columns([3, 1])
+        with col_r_h:
+            st.markdown("### 📡 Ζωντανό Ραντάρ Τάξης *(100% Ανώνυμο — GDPR)*")
+        with col_r_ref:
+            if st.button("🔄 Ανανέωση", key="btn_refresh_radar", use_container_width=True):
+                st.rerun()
+
+        active_tabs, coop_prog, coop_goal = get_live_classroom_radar()
+        stuck_tabs = [t for t in active_tabs if int(t.get("stuck_counter", 0)) >= 3]
+
+        # 🏆 Ομαδικός Στόχος Τάξης (Co-op 45λεπτου — ιδανικός για τον διαδραστικό πίνακα!)
+        pct = min(100, int(round((coop_prog / max(1, coop_goal)) * 100)))
+        coop_done_msg = "🎉 <b>Ο ΣΤΟΧΟΣ ΤΗΣ ΤΑΞΗΣ ΕΠΕΤΕΥΧΘΗ!</b> Μπράβο σε όλη την ομάδα! 🔥" if coop_prog >= coop_goal else f"Μένουν ακόμη <b>{max(0, coop_goal - coop_prog)}</b> προσπάθειες για να πετύχουμε τον στόχο της ώρας!"
+        st.markdown(f"""
+        <div style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 2px solid #3b82f6; border-radius: 16px; padding: 16px 20px; margin-bottom: 14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <span style="font-size:1.12rem; font-weight:800; color:#1e3a8a;">🏆 Ομαδικός Στόχος Τάξης (45')</span>
+                <span style="font-size:1.15rem; font-weight:900; color:#1d4ed8; background:#ffffff; padding:4px 12px; border-radius:999px; border:1.5px solid #93c5fd;">{coop_prog} / {coop_goal} ({pct}%)</span>
+            </div>
+            <div style="background:#ffffff; border-radius:999px; height:18px; overflow:hidden; border:1.5px solid #93c5fd; margin-bottom:8px;">
+                <div style="width:{pct}%; height:100%; background:linear-gradient(90deg, #2563eb, #10b981); transition:width 0.3s;"></div>
+            </div>
+            <div style="font-size:0.9rem; color:#1e3a8a;">{coop_done_msg}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        c_cg1, c_cg2 = st.columns([2, 1])
+        with c_cg1:
+            new_goal_val = st.number_input("🎯 Στόχος προσπαθειών 45λεπτου:", min_value=5, max_value=200, value=coop_goal, step=5, key="radar_coop_goal_in")
+        with c_cg2:
+            st.write("")
+            if st.button("↺ Νέα Ώρα (Μηδενισμός)", key="btn_reset_coop_radar", use_container_width=True):
+                reset_classroom_coop(int(new_goal_val))
+                st.toast("✅ Ο Ομαδικός Στόχος μηδενίστηκε για τη νέα ώρα!")
+                st.rerun()
+        if int(new_goal_val) != coop_goal:
+            get_shared_classroom_store()["coop_goal"] = int(new_goal_val)
+
+        # KPIs
+        m1, m2, m3 = st.columns(3)
+        m1.metric("📱 Ενεργά Tablets", len(active_tabs))
+        m2.metric("🔴 Χρειάζονται Βοήθεια", len(stuck_tabs))
+        m3.metric("🏆 Ομαδικές Προσπάθειες", coop_prog)
+
+        if not active_tabs:
+            st.info("Δεν υπάρχει ακόμη ενεργό tablet την τελευταία ώρα. Μόλις ένας μαθητής στείλει ερώτηση, θα εμφανιστεί εδώ ανώνυμα!")
+        else:
+            for t in active_tabs:
+                sc = int(t.get("stuck_counter", 0))
+                mins_ago = max(0, int((time.time() - float(t.get("ts", time.time()))) // 60))
+                if sc >= 3:
+                    bg, bd, badge = "#fef2f2", "#ef4444", "🔴 Κόλλησε (3+) — Χρειάζεται βοήθεια στο θρανίο!"
+                elif sc >= 1:
+                    bg, bd, badge = "#fffbeb", "#f59e0b", f"🟡 Δυσκολεύεται λίγο (Επίπεδο {sc})"
+                else:
+                    bg, bd, badge = "#f0fdf4", "#22c55e", "🟢 Προχωράει ομαλά"
+                st.markdown(f"""
+                <div style="background:{bg}; border:1.5px solid {bd}; border-radius:12px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div>
+                        <b style="color:#0f172a; font-size:0.98rem;">📱 {t['id']}</b>
+                        <span style="color:#475569; font-size:0.86rem;"> • {t.get('grade','')} • {t.get('subject','')}</span><br>
+                        <span style="font-size:0.86rem; font-weight:700; color:#1e293b;">{badge}</span>
+                    </div>
+                    <div style="text-align:right; font-size:0.85rem; color:#334155;">
+                        <b>Σκορ: {t.get('effort_score',0)}/100</b><br>
+                        <span>πριν {mins_ago}'</span>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
 
     st.stop()
 
@@ -7330,6 +7463,20 @@ if prompt:
                                 st.session_state.duel_confirmed_correct = st.session_state.get("duel_confirmed_correct", 0) + 1
                                 add_effort_points(10)
                             
+                            # Ανώνυμος σφυγμός tablet στο Ζωντανό Ραντάρ Τάξης & Ομαδικό Στόχο 45λεπτου (GDPR)
+                            if "radar_tablet_id" not in st.session_state:
+                                import uuid as _u_rad
+                                st.session_state.radar_tablet_id = f"Tablet #{_u_rad.uuid4().hex[:4].upper()}"
+                            report_tablet_pulse(
+                                tablet_id=st.session_state.radar_tablet_id,
+                                grade=selected_grade,
+                                subject=selected_subject,
+                                persona=st.session_state.get("chat_persona", "classic"),
+                                effort_score=st.session_state.get("effort_score", 0),
+                                stuck_counter=st.session_state.get("stuck_counter", 0),
+                                add_coop_step=1 if is_student_real_attempt(prompt) else 0,
+                            )
+
                             render_tts_widget(full_response, msg_idx=len(st.session_state.messages) - 1)
                             break
                     except Exception as api_err:
