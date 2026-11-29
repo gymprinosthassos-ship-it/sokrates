@@ -14,7 +14,7 @@ from google.genai import types
 from gemini_resilience import call_gemini_with_retry, send_chat_stream_with_retry
 from interactive_labs import INTERACTIVE_LABS, get_lab_html
 from session_store import save_session, load_session, delete_session, cleanup_old_sessions
-from ui_theme import apply_wake_lock_and_keepalive, render_recovery_banner
+from ui_theme import apply_wake_lock_and_keepalive, render_recovery_banner, render_html_iframe
 
 # -------------------------------------------------------------
 # 0. Διαδρομές Αρχείων & Εικονιδίων
@@ -101,7 +101,7 @@ st.set_page_config(
 
 # Επιβολή του εικονιδίου του Σωκράτη σε καρτέλες, σελιδοδείκτες (Firefox) & κινητά
 if AVATAR_DATA_URI:
-    components.html(
+    render_html_iframe(
         f"""
         <script>
         (function() {{
@@ -720,7 +720,8 @@ st.markdown("""
         padding-right: 1.0rem !important;
         max-width: 960px !important;
     }
-    iframe[height="0"] {
+    iframe[height="0"],
+    iframe[height="1"] {
         display: none !important;
         height: 0 !important;
         margin: 0 !important;
@@ -2029,7 +2030,7 @@ def flush_pending_game_sound():
     nonce = st.session_state.pop("_play_lose_sound_nonce", None)
     if not nonce:
         return
-    components.html(
+    render_html_iframe(
         f"""
         <script data-nonce="{nonce}">
         (function() {{
@@ -2694,7 +2695,7 @@ def render_wheel_svg(wedges: list, active_idx: int = -1, done_indices: set = Non
 
 def play_wheel_tick_sound(spin_id: int):
     """Παίζει απαλά «τικ-τικ-τικ...» που επιβραδύνουν όσο γυρίζει ο Τροχός της Τύχης."""
-    components.html(
+    render_html_iframe(
         f"""
         <script data-spin="{spin_id}">
         (function() {{
@@ -2855,7 +2856,7 @@ def generate_wordwall_game_json(game_type: str, grade: str, subject: str, book_t
 
 @st.cache_data(show_spinner=False, ttl=3600)
 def fetch_wikipedia_card_photo(query: str):
-    """Αναζητά δωρεάν, ελεύθερη εκπαιδευτική φωτογραφία υψηλής ανάλυσης από την ελληνική Βικιπαίδεια."""
+    """Αναζητά δωρεάν, ελεύθερη εκπαιδευτική φωτογραφία υψηλής ανάλυσης από τη Βικιπαίδεια (με έξυπνο fallback)."""
     q = (query or "").strip()
     if not q or len(q) < 2:
         return None
@@ -2864,38 +2865,68 @@ def fetch_wikipedia_card_photo(query: str):
     headers = {"User-Agent": "SocratesAITutor/1.0 (Gymnasio Prinou Educational App)"}
 
     def _try_summary(lang: str, title: str):
-        url = f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(title.replace(' ', '_'))}"
-        req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=3.0) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            thumb = (data.get("thumbnail") or {}).get("source", "")
-            orig = (data.get("originalimage") or {}).get("source", "")
-            img_u = thumb or orig
-            if img_u and not img_u.lower().endswith(".svg"):
-                return {
-                    "img_url": img_u,
-                    "caption": str(data.get("title", title)),
-                    "page_url": str((data.get("content_urls") or {}).get("desktop", {}).get("page", "")),
-                }
+        try:
+            url = f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(title.replace(' ', '_'))}"
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=2.5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                thumb = (data.get("thumbnail") or {}).get("source", "")
+                orig = (data.get("originalimage") or {}).get("source", "")
+                img_u = thumb or orig
+                if img_u and not img_u.lower().endswith(".svg"):
+                    return {
+                        "img_url": img_u,
+                        "caption": str(data.get("title", title)),
+                        "page_url": str((data.get("content_urls") or {}).get("desktop", {}).get("page", "")),
+                    }
+        except Exception:
+            pass
         return None
 
-    try:
-        hit = _try_summary("el", q)
-        if hit:
-            return hit
-        # Εφεδρική αναζήτηση τίτλου στην ελληνική Βικιπαίδεια
-        s_url = f"https://el.wikipedia.org/w/api.php?action=query&list=search&srsearch={urllib.parse.quote(q)}&srlimit=2&format=json"
-        req = urllib.request.Request(s_url, headers=headers)
-        with urllib.request.urlopen(req, timeout=3.0) as resp:
-            s_data = json.loads(resp.read().decode("utf-8"))
-            for item in (s_data.get("query") or {}).get("search", []):
-                t_found = item.get("title", "")
-                if t_found:
-                    hit2 = _try_summary("el", t_found)
-                    if hit2:
-                        return hit2
-    except Exception:
-        pass
+    def _search_and_pick(lang: str, search_q: str, limit: int = 3):
+        try:
+            s_url = (
+                f"https://{lang}.wikipedia.org/w/api.php?action=query&list=search"
+                f"&srsearch={urllib.parse.quote(search_q)}&srlimit={limit}&format=json"
+            )
+            req = urllib.request.Request(s_url, headers=headers)
+            with urllib.request.urlopen(req, timeout=2.5) as resp:
+                s_data = json.loads(resp.read().decode("utf-8"))
+                for item in (s_data.get("query") or {}).get("search", []):
+                    t_found = item.get("title", "")
+                    if t_found:
+                        hit = _try_summary(lang, t_found)
+                        if hit:
+                            return hit
+        except Exception:
+            pass
+        return None
+
+    # 1. Απευθείας αναζήτηση τίτλου στην ελληνική Βικιπαίδεια
+    hit = _try_summary("el", q)
+    if hit:
+        return hit
+
+    # 2. Αναζήτηση πλήρους φράσης στην ελληνική Βικιπαίδεια
+    hit = _search_and_pick("el", q, limit=3)
+    if hit:
+        return hit
+
+    # 3. Έξυπνο fallback για σύνθετους σχολικούς τίτλους (π.χ. "Ευθύγραμμη Ομαλή Κίνηση" -> "Κίνηση")
+    words = [w.strip(".,:;()«»\"'") for w in q.split() if len(w.strip(".,:;()«»\"'")) >= 4]
+    if len(words) >= 2:
+        # Προτίμηση στο τελευταίο ουσιαστικό και στη μεγαλύτερη λέξη
+        candidates = []
+        if words[-1] not in candidates:
+            candidates.append(words[-1])
+        longest = max(words, key=len)
+        if longest not in candidates:
+            candidates.append(longest)
+        for cand in candidates:
+            hit = _try_summary("el", cand) or _search_and_pick("el", cand, limit=2)
+            if hit:
+                return hit
+
     return None
 
 @st.cache_data(show_spinner=False)
@@ -3301,7 +3332,7 @@ def _render_browser_fallback_tts(text_content: str, auto_play: bool = False):
     {auto_js}
     </script>
     """
-    components.html(html_code, height=56)
+    render_html_iframe(html_code, height=56)
 
 def render_tts_widget(text_content: str, msg_idx: int = 0):
     btn_key = f"socrates_voice_btn_{msg_idx}"
@@ -3319,7 +3350,7 @@ def render_tts_widget(text_content: str, msg_idx: int = 0):
 
     if audio_bytes:
         b64_audio = base64.b64encode(audio_bytes).decode("utf-8")
-        components.html(
+        render_html_iframe(
             f"""
             <style>html, body {{ margin: 0; padding: 3px 4px 10px 2px; overflow: visible; background: transparent; }}</style>
             <div>
@@ -3459,11 +3490,11 @@ def show_interactive_labs_dialog():
         "📐 Πυθαγόρειο Τρίγωνο",
     ])
     with tab_eq:
-        components.html(get_lab_html("equation_balance"), height=430, scrolling=False)
+        render_html_iframe(get_lab_html("equation_balance"), height=430, scrolling=False)
     with tab_fr:
-        components.html(get_lab_html("fractions_lab"), height=330, scrolling=False)
+        render_html_iframe(get_lab_html("fractions_lab"), height=330, scrolling=False)
     with tab_py:
-        components.html(get_lab_html("pythagoras_lab"), height=340, scrolling=False)
+        render_html_iframe(get_lab_html("pythagoras_lab"), height=340, scrolling=False)
 
 with st.sidebar:
     # Κομψή κάρτα κορυφής με το εικονίδιο του Σωκράτη
@@ -6704,7 +6735,7 @@ if len(st.session_state.messages) == 0:
 
 def render_welcome_fireworks():
     """Εμφανίζει απαλά, γιορτινά βεγγαλικά με ήχο μία φορά στο άνοιγμα του Σωκράτη."""
-    components.html(
+    render_html_iframe(
         """
         <script>
         (function() {
@@ -7150,7 +7181,7 @@ if st.session_state.get("session_recovered"):
 
 # Μικρή βοηθητική μπάρα μαθηματικών συμβόλων (μόνο για Μαθηματικά, Φυσική, Χημεία)
 if any(k in selected_subject.lower() for k in ["μαθηματικ", "φυσικ", "χημει"]):
-    components.html(
+    render_html_iframe(
         """
         <style>
         html, body { margin: 0; padding: 2px 0; background: transparent; font-family: system-ui, sans-serif; }
@@ -7767,7 +7798,7 @@ if prompt:
 if len(st.session_state.messages) > 1:
     st.markdown('<div style="height: 85px;"></div>', unsafe_allow_html=True)
 else:
-    components.html(
+    render_html_iframe(
         """
         <script>
         (function() {

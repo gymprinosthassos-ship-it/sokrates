@@ -107,6 +107,8 @@ def save_session(
             }
             if m.get("visual_card"):
                 clean_m["visual_card"] = m["visual_card"]
+            if m.get("live_visual_card"):
+                clean_m["live_visual_card"] = m["live_visual_card"]
             clean_messages.append(clean_m)
 
         msg_json = json.dumps(clean_messages, ensure_ascii=False)

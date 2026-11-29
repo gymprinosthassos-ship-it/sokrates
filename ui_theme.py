@@ -99,7 +99,8 @@ CUSTOM_CSS = """
         padding-right: 1.0rem !important;
         max-width: 960px !important;
     }
-    iframe[height="0"] {
+    iframe[height="0"],
+    iframe[height="1"] {
         display: none !important;
         height: 0 !important;
         margin: 0 !important;
@@ -617,6 +618,21 @@ CUSTOM_CSS = """
 </style>
 """
 
+def render_html_iframe(html_str: str, height: int = 0, width=None, scrolling: bool = False):
+    """Ασφαλής εμφάνιση HTML/JS συμβατή τόσο με το νέο st.iframe (Streamlit >= 1.64) όσο και με παλαιότερες εκδόσεις."""
+    if hasattr(st, "iframe"):
+        if isinstance(height, int) and height <= 0:
+            h = 1
+            w = 1 if width is None else (max(1, int(width)) if isinstance(width, int) else width)
+        else:
+            h = height
+            w = "stretch" if width is None else (max(1, int(width)) if isinstance(width, int) else width)
+        return st.iframe(html_str, height=h, width=w)
+    kwargs = {"height": height, "scrolling": scrolling}
+    if width is not None:
+        kwargs["width"] = width
+    return components.html(html_str, **kwargs)
+
 def apply_custom_theme():
     """Εφαρμόζει το πλήρες γαλάζιο θέμα CSS."""
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
@@ -649,11 +665,11 @@ def apply_wake_lock_and_keepalive():
     }, 20000);
     </script>
     """
-    components.html(keepalive_script, height=0, width=0)
+    render_html_iframe(keepalive_script, height=0, width=0)
 
 def render_welcome_fireworks():
     """Εμφανίζει απαλά, γιορτινά βεγγαλικά με ήχο μία φορά στο άνοιγμα του Σωκράτη."""
-    components.html(
+    render_html_iframe(
         """
         <script>
         (function() {
