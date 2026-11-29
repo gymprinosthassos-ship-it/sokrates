@@ -5,6 +5,7 @@ import html as html_lib
 import time
 import datetime
 import re
+import uuid
 # pyrefly: ignore [missing-import]
 import streamlit as st
 import streamlit.components.v1 as components
@@ -12,6 +13,8 @@ from google import genai
 from google.genai import types
 from gemini_resilience import call_gemini_with_retry, send_chat_stream_with_retry
 from interactive_labs import INTERACTIVE_LABS, get_lab_html
+from session_store import save_session, load_session, delete_session, cleanup_old_sessions
+from ui_theme import apply_wake_lock_and_keepalive, render_recovery_banner
 
 # -------------------------------------------------------------
 # 0. Διαδρομές Αρχείων & Εικονιδίων
@@ -504,10 +507,62 @@ def detect_direct_answer_demand(text: str, has_active_warning: bool = False) -> 
     return False
 
 # -------------------------------------------------------------
-# 5. Αρχικοποίηση Κατάστασης Συνεδρίας (Session State)
+# 5. Αρχικοποίηση Κατάστασης Συνεδρίας (Session State) & Ανάκτηση Tablet (SQLite WAL)
 # -------------------------------------------------------------
+if "cleanup_done" not in st.session_state:
+    cleanup_old_sessions(24.0)
+    st.session_state.cleanup_done = True
+
+if "session_id" not in st.session_state:
+    try:
+        q_sid = str(st.query_params.get("sid", "") or "").strip()
+    except Exception:
+        q_sid = ""
+    if not q_sid:
+        q_sid = f"tab_{uuid.uuid4().hex[:8]}"
+        try:
+            st.query_params["sid"] = q_sid
+        except Exception:
+            pass
+    st.session_state.session_id = q_sid
+
+if "session_recovered" not in st.session_state:
+    st.session_state.session_recovered = False
+
 if "messages" not in st.session_state:
-    st.session_state.messages = []
+    _cached_sess = load_session(st.session_state.session_id)
+    if _cached_sess and isinstance(_cached_sess.get("messages"), list) and len(_cached_sess["messages"]) > 0:
+        st.session_state.messages = _cached_sess["messages"]
+        if _cached_sess.get("support_level"):
+            st.session_state.support_level = _cached_sess["support_level"]
+        if _cached_sess.get("stuck_counter") is not None:
+            st.session_state.stuck_counter = int(_cached_sess["stuck_counter"])
+            st.session_state.stuck_level = int(_cached_sess["stuck_counter"])
+        if _cached_sess.get("grade"):
+            st.session_state.cached_grade = _cached_sess["grade"]
+        if _cached_sess.get("subject"):
+            st.session_state.cached_subject = _cached_sess["subject"]
+        if len(_cached_sess["messages"]) > 1:
+            st.session_state.session_recovered = True
+    else:
+        st.session_state.messages = []
+
+def persist_current_session(grade: str = "", subject: str = "") -> None:
+    """Αποθηκεύει ανώνυμα την τρέχουσα συνεδρία του tablet (SQLite WAL) για αυτόματη ανάκτηση."""
+    try:
+        sid = st.session_state.get("session_id", "")
+        if not sid:
+            return
+        save_session(
+            sid=sid,
+            grade=grade or st.session_state.get("cached_grade", ""),
+            subject=subject or st.session_state.get("cached_subject", ""),
+            support_level=st.session_state.get("support_level", "LEVEL_3"),
+            stuck_counter=int(st.session_state.get("stuck_counter", 0)),
+            messages=st.session_state.get("messages", []),
+        )
+    except Exception:
+        pass
 if "current_image" not in st.session_state:
     st.session_state.current_image = None
 if "pending_prompt" not in st.session_state:
@@ -1514,6 +1569,9 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+# Ενεργοποίηση Screen Wake Lock & WebSocket Keep-Alive για σχολικά tablets
+apply_wake_lock_and_keepalive()
+
 # -------------------------------------------------------------
 # 7. Διαχείριση API Key
 # -------------------------------------------------------------
@@ -2194,7 +2252,7 @@ def generate_duel_questions_json(grade: str, subject: str, book_topics: str, sup
                     max_output_tokens=2800,
                     response_mime_type="application/json",
                 )
-                resp = client.models.generate_content(model=m_name, contents=duel_prompt, config=cfg)
+                resp = call_gemini_with_retry(client.models.generate_content, model=m_name, contents=duel_prompt, config=cfg)
                 raw = (resp.text or "").strip()
                 raw = re.sub(r'^```(?:json)?\s*', '', raw)
                 raw = re.sub(r'\s*```$', '', raw)
@@ -2250,7 +2308,8 @@ def judge_duel_free_answer(question_text: str, expected_answer: str, student_ans
         for m_name in ordered_models:
             for try_no_think in (True, False):
                 try:
-                    r = client.models.generate_content(
+                    r = call_gemini_with_retry(
+                        client.models.generate_content,
                         model=m_name,
                         contents=judge_p,
                         config=build_fast_config(m_name, disable_thinking=try_no_think, temperature=0.0, max_output_tokens=20),
@@ -2408,7 +2467,7 @@ def generate_mini_game_json(game_type: str, grade: str, subject: str, book_topic
                     max_output_tokens=2800,
                     response_mime_type="application/json",
                 )
-                resp = client.models.generate_content(model=m_name, contents=full_p, config=cfg)
+                resp = call_gemini_with_retry(client.models.generate_content, model=m_name, contents=full_p, config=cfg)
                 raw = (resp.text or "").strip()
                 raw = re.sub(r'^```(?:json)?\s*', '', raw)
                 raw = re.sub(r'\s*```$', '', raw)
@@ -2531,7 +2590,7 @@ def generate_hangman_words_json(grade: str, subject: str, book_topics: str, supp
                     max_output_tokens=1000,
                     response_mime_type="application/json",
                 )
-                resp = client.models.generate_content(model=m_name, contents=p_hang, config=cfg)
+                resp = call_gemini_with_retry(client.models.generate_content, model=m_name, contents=p_hang, config=cfg)
                 raw = (resp.text or "").strip()
                 raw = re.sub(r'^```(?:json)?\s*', '', raw)
                 raw = re.sub(r'\s*```$', '', raw)
@@ -2768,7 +2827,7 @@ def generate_wordwall_game_json(game_type: str, grade: str, subject: str, book_t
                     max_output_tokens=3200,
                     response_mime_type="application/json",
                 )
-                resp = client.models.generate_content(model=m_name, contents=full_p, config=cfg)
+                resp = call_gemini_with_retry(client.models.generate_content, model=m_name, contents=full_p, config=cfg)
                 raw = (resp.text or "").strip()
                 raw = re.sub(r'^```(?:json)?\s*', '', raw)
                 raw = re.sub(r'\s*```$', '', raw)
@@ -2918,7 +2977,7 @@ def generate_live_visual_card_json(
                     max_output_tokens=1100,
                     response_mime_type="application/json",
                 )
-                resp = client.models.generate_content(model=m_name, contents=prompt_card, config=cfg)
+                resp = call_gemini_with_retry(client.models.generate_content, model=m_name, contents=prompt_card, config=cfg)
                 raw = (resp.text or "").strip()
                 raw = re.sub(r'^```(?:json)?\s*', '', raw)
                 raw = re.sub(r'\s*```$', '', raw)
@@ -3958,7 +4017,8 @@ def generate_45min_lesson_json(grade: str, subject: str, topic: str, book_topics
                     max_output_tokens=3200,
                     response_mime_type="application/json",
                 )
-                resp = client.models.generate_content(
+                resp = call_gemini_with_retry(
+                    client.models.generate_content,
                     model=m_name,
                     contents=prompt_json,
                     config=cfg,
@@ -4242,7 +4302,8 @@ def run_teacher_ai_stream(prompt_text: str, stream_container, max_tokens: int = 
             break
         for try_no_think in (True, False):
             try:
-                resp_stream = client.models.generate_content_stream(
+                resp_stream = call_gemini_with_retry(
+                    client.models.generate_content_stream,
                     model=m_name,
                     contents=prompt_text,
                     config=build_fast_config(
@@ -7051,6 +7112,7 @@ with col_h4:
                 "content": f"Ορίστε η ζωντανή εποπτική κάρτα για το θέμα μας: **{live_card.get('title', selected_subject)}**! Ποιο βήμα σου φαίνεται πιο σημαντικό;",
                 "live_visual_card": live_card,
             })
+            persist_current_session(selected_grade, selected_subject)
             st.rerun()
         else:
             st.session_state.pending_prompt = "Μπορείς να μου δείξεις ένα απλό σχεδιάγραμμα με βήματα για να καταλάβω καλύτερα αυτό το θέμα;"
@@ -7070,6 +7132,8 @@ with col_h_cam:
         show_camera_dialog()
 with col_h_new:
     if st.button("🔄", key="btn_new_student_session", help="Νέος Μαθητής / Καθαρισμός Συζήτησης & Σκορ", use_container_width=True):
+        delete_session(st.session_state.get("session_id", ""))
+        st.session_state.session_recovered = False
         st.session_state.messages = [{"role": "assistant", "content": "Χαίρε! Τι μπορώ να κάνω για σένα;"}]
         st.session_state.effort_score = 0
         st.session_state.stuck_counter = 0
@@ -7079,6 +7143,10 @@ with col_h_new:
         st.session_state.current_image = None
         st.session_state.pending_prompt = None
         st.rerun()
+
+if st.session_state.get("session_recovered"):
+    render_recovery_banner()
+    st.session_state.session_recovered = False
 
 # Μικρή βοηθητική μπάρα μαθηματικών συμβόλων (μόνο για Μαθηματικά, Φυσική, Χημεία)
 if any(k in selected_subject.lower() for k in ["μαθηματικ", "φυσικ", "χημει"]):
@@ -7572,7 +7640,8 @@ if prompt:
                                         f"Ερώτηση μαθητή: {prompt}\n"
                                         f"Αρχική απάντηση προς διόρθωση: {full_response}"
                                     )
-                                    rw_resp = client.models.generate_content(
+                                    rw_resp = call_gemini_with_retry(
+                                        client.models.generate_content,
                                         model=model_name,
                                         contents=rewrite_prompt,
                                         config=build_fast_config(
@@ -7662,6 +7731,7 @@ if prompt:
                                 stuck_counter=st.session_state.get("stuck_counter", 0),
                                 add_coop_step=1 if is_student_real_attempt(prompt) else 0,
                             )
+                            persist_current_session(selected_grade, selected_subject)
 
                             render_tts_widget(full_response, msg_idx=len(st.session_state.messages) - 1)
                             break
