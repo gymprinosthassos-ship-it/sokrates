@@ -2912,10 +2912,9 @@ def fetch_wikipedia_card_photo(query: str):
     if hit:
         return hit
 
-    # 3. Έξυπνο fallback για σύνθετους σχολικούς τίτλους (π.χ. "Ευθύγραμμη Ομαλή Κίνηση" -> "Κίνηση")
-    words = [w.strip(".,:;()«»\"'") for w in q.split() if len(w.strip(".,:;()«»\"'")) >= 4]
+    # 3. Ασφαλές fallback για σύνθετους σχολικούς τίτλους: ΜΟΝΟ ακριβής τίτλος λήμματος (ποτέ χαλαρή αναζήτηση μίας λέξης)
+    words = [w.strip(".,:;()«»\"'") for w in q.split() if len(w.strip(".,:;()«»\"'")) >= 5]
     if len(words) >= 2:
-        # Προτίμηση στο τελευταίο ουσιαστικό και στη μεγαλύτερη λέξη
         candidates = []
         if words[-1] not in candidates:
             candidates.append(words[-1])
@@ -2923,7 +2922,7 @@ def fetch_wikipedia_card_photo(query: str):
         if longest not in candidates:
             candidates.append(longest)
         for cand in candidates:
-            hit = _try_summary("el", cand) or _search_and_pick("el", cand, limit=2)
+            hit = _try_summary("el", cand)
             if hit:
                 return hit
 
