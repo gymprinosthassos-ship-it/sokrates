@@ -11,6 +11,7 @@ import streamlit.components.v1 as components
 from google import genai
 from google.genai import types
 from gemini_resilience import call_gemini_with_retry, send_chat_stream_with_retry
+from interactive_labs import INTERACTIVE_LABS, get_lab_html
 
 # -------------------------------------------------------------
 # 0. Διαδρομές Αρχείων & Εικονιδίων
@@ -3227,6 +3228,20 @@ FAST_CHAT_MODELS = list(MODEL_OPTIONS.keys())
 active_model = st.session_state.get("active_model", "gemini-3.5-flash-lite")
 total_violations = get_violation_count()
 
+@st.dialog("🎛️ Διαδραστικά Μίνι-Εργαστήρια", width="large")
+def show_interactive_labs_dialog():
+    tab_eq, tab_fr, tab_py = st.tabs([
+        "⚖️ Ζυγαριά Εξισώσεων",
+        "🍕 Εργαστήριο Κλασμάτων",
+        "📐 Πυθαγόρειο Τρίγωνο",
+    ])
+    with tab_eq:
+        components.html(get_lab_html("equation_balance"), height=430, scrolling=False)
+    with tab_fr:
+        components.html(get_lab_html("fractions_lab"), height=330, scrolling=False)
+    with tab_py:
+        components.html(get_lab_html("pythagoras_lab"), height=340, scrolling=False)
+
 with st.sidebar:
     # Κομψή κάρτα κορυφής με το εικονίδιο του Σωκράτη
     if AVATAR_DATA_URI:
@@ -3485,6 +3500,9 @@ with st.sidebar:
                     st.rerun()
                 else:
                     st.warning("⚠️ Προσωρινή αδυναμία δημιουργίας κάρτας. Δοκίμασε ξανά σε λίγο.")
+            st.markdown("---")
+            if st.button("🎛️ Διαδραστικά Εργαστήρια (Εξισώσεις, Κλάσματα, Πυθαγόρειο)", key="side_btn_open_labs", use_container_width=True):
+                show_interactive_labs_dialog()
 
     # 🔒 Παιχνίδια & Κουίζ (με κίνητρο προόδου & έλεγχο Καθηγητή)
     if st.session_state.active_mode == "student" and not st.session_state.is_locked:

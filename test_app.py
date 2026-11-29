@@ -454,6 +454,15 @@ class TestSokratesFunctionality(unittest.TestCase):
             self.assertIn(expected_name, p)
         print("[PASS] Socrates Time Machine (6 Historical & Science Guests Roleplay)")
 
+    def test_interactive_labs(self):
+        """Επαλήθευση των 3 διαδραστικών μίνι-εργαστηρίων (Εξισώσεις, Κλάσματα, Πυθαγόρειο)"""
+        from interactive_labs import INTERACTIVE_LABS, get_lab_html
+        self.assertEqual(len(INTERACTIVE_LABS), 3)
+        self.assertIn("Ζυγαριά Εξισώσεων", get_lab_html("equation_balance"))
+        self.assertIn("Εργαστήριο Κλασμάτων", get_lab_html("fractions_lab"))
+        self.assertIn("Πυθαγόρειο Θεώρημα", get_lab_html("pythagoras_lab"))
+        print("[PASS] 3 Interactive HTML/JS Mini-Labs (Equation Balance, Fractions, Pythagoras)")
+
 if __name__ == "__main__":
     unittest.main()
 
