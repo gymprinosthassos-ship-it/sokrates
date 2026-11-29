@@ -425,6 +425,17 @@ class TestSokratesFunctionality(unittest.TestCase):
         self.assertIn('if st.session_state.get("teacher_unlocked"):', src)
         print("[PASS] Package 1 Features (Mic + Typing, Live Streaming, Student Interests, 429 Resilience, Clean Sidebar)")
 
+    def test_teach_socrates_mode(self):
+        """Επαλήθευση λειτουργίας αντιστροφής ρόλων 'Δίδαξε τον Σωκράτη!' (Teachable Agent)"""
+        p_teach = app.build_socratic_master_prompt(
+            "Α' Γυμνασίου", "📐 Μαθηματικά", "LEVEL_3", "Κλάσματα", [], 0,
+            student_interest="daily", chat_persona="teach_socrates"
+        )
+        self.assertIn("TEACHABLE AGENT", p_teach)
+        self.assertIn("ΔΙΔΑΞΕ ΤΟΝ ΣΩΚΡΑΤΗ", p_teach)
+        self.assertIn("Ο ΔΑΣΚΑΛΟΣ σου", p_teach)
+        print("[PASS] Teach Socrates! Role-Reversal Mode (Teachable Agent / Protégé Effect)")
+
 if __name__ == "__main__":
     unittest.main()
 
