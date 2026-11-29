@@ -6460,11 +6460,80 @@ def show_camera_dialog():
 if st.session_state.get("current_image"):
     st.caption("📷 Έχει επισυναφθεί φωτογραφία άσκησης — γράψε την ερώτησή σου παρακάτω!")
 
+def transcribe_greek_audio(audio_bytes: bytes, mime_type: str = "audio/wav") -> str:
+    """Μετατρέπει προφορική ερώτηση μαθητή (Ελληνικά) σε καθαρό κείμενο στη μνήμη (0% αποθήκευση, GDPR)."""
+    if not audio_bytes or not api_key:
+        return ""
+    client = get_genai_client(api_key)
+    ordered_models = list(dict.fromkeys([
+        st.session_state.get("active_model", "gemini-3.5-flash-lite"),
+        "gemini-3.5-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-3.8-flash",
+    ]))
+    parts = [
+        types.Part.from_bytes(data=audio_bytes, mime_type=mime_type or "audio/wav"),
+        types.Part.from_text(
+            text=(
+                "Απομαγνητοφώνησε ΑΚΡΙΒΩΣ ό,τι λέει ο μαθητής στα Ελληνικά. "
+                "Επίστρεψε ΜΟΝΟ το καθαρό κείμενο της ομιλίας του (χωρίς σχόλια, εισαγωγικά ή επεξηγήσεις). "
+                "Αν δεν ακούγεται καθαρή ομιλία, επίστρεψε κενό κείμενο."
+            )
+        ),
+    ]
+    for m_name in ordered_models:
+        for try_no_think in (True, False):
+            try:
+                cfg = build_fast_config(
+                    m_name,
+                    disable_thinking=try_no_think,
+                    temperature=0.0,
+                    max_output_tokens=220,
+                )
+                resp = client.models.generate_content(
+                    model=m_name,
+                    contents=parts,
+                    config=cfg,
+                )
+                txt = (resp.text or "").strip().strip('"').strip("«»").strip()
+                if txt:
+                    return txt
+            except Exception as err:
+                err_txt = str(err).lower()
+                if try_no_think and ("thinking" in err_txt or "invalid_argument" in err_txt or "400" in err_txt):
+                    continue
+                break
+    return ""
+
+@st.dialog("🎤 Μίλα στον Σωκράτη")
+def show_mic_dialog():
+    st.caption("🎤 Πάτησε το μικρόφωνο, πες την ερώτηση ή την απάντησή σου στα Ελληνικά και πάτησε ξανά για αποστολή. *(Ο ήχος δεν αποθηκεύεται — 100% GDPR)*")
+    if hasattr(st, "audio_input"):
+        audio_val = st.audio_input("Φωνητική εισαγωγή", label_visibility="collapsed", key="socrates_mic_input")
+        if audio_val is not None:
+            import hashlib
+            audio_bytes = audio_val.getvalue()
+            audio_hash = hashlib.sha256(audio_bytes).hexdigest()
+            if audio_hash != st.session_state.get("last_audio_hash"):
+                st.session_state.last_audio_hash = audio_hash
+                with st.spinner("🎧 Ο Σωκράτης ακούει την ερώτησή σου..."):
+                    spoken_text = transcribe_greek_audio(
+                        audio_bytes=audio_bytes,
+                        mime_type=getattr(audio_val, "type", None) or "audio/wav",
+                    )
+                if spoken_text:
+                    st.session_state.pending_prompt = spoken_text
+                    st.rerun()
+                else:
+                    st.warning("Δεν ακούστηκε καθαρή φωνή. Δοκίμασε ξανά λίγο πιο κοντά στο μικρόφωνο!")
+    else:
+        st.info("Η φωνητική εισαγωγή απαιτεί νεότερη έκδοση Streamlit.")
+
 # -------------------------------------------------------------
-# 13. Κουμπιά Γρήγορης Βοήθειας + Κάμερα & Νέος Μαθητής στην Άκρη
+# 13. Κουμπιά Γρήγορης Βοήθειας + Μικρόφωνο, Κάμερα & Νέος Μαθητής
 # -------------------------------------------------------------
 st.write("")
-col_h1, col_h2, col_h3, col_h4, col_h5, col_h_cam, col_h_new = st.columns([2, 2, 1.7, 2.1, 1.55, 0.65, 0.65])
+col_h1, col_h2, col_h3, col_h4, col_h5, col_h_mic, col_h_cam, col_h_new = st.columns([1.9, 1.9, 1.6, 2.0, 1.5, 0.65, 0.65, 0.65])
 with col_h1:
     if st.button("💡 Ένα στοιχείο (hint)", key="btn_help_hint", use_container_width=True):
         st.session_state.pending_prompt = "Μπορείς να μου δώσεις ένα μικρό στοιχείο (hint) για να με βοηθήσεις να σκεφτώ το επόμενο βήμα;"
@@ -6517,6 +6586,9 @@ with col_h5:
         st.session_state.stuck_counter = max(st.session_state.get("stuck_counter", 0), 1)
         st.session_state.stuck_level = st.session_state.stuck_counter
         st.rerun()
+with col_h_mic:
+    if st.button("🎤", key="btn_open_mic_dialog", help="Μίλα στον Σωκράτη (Φωνητική Εισαγωγή)", use_container_width=True):
+        show_mic_dialog()
 with col_h_cam:
     cam_icon_lbl = "📷" if not st.session_state.camera_unlocked else "📸"
     if st.button(cam_icon_lbl, key="btn_open_cam_dialog", help="Κάμερα & Ανέβασμα Άσκησης (με PIN Καθηγητή)", use_container_width=True):
