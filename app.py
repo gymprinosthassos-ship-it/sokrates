@@ -6965,6 +6965,7 @@ if prompt:
                                     history=history if history else None,
                                 )
                                 response = chat.send_message_stream(message_parts)
+                                last_ui_flush = 0.0
                                 for chunk in response:
                                     try:
                                         text_piece = chunk.text
@@ -6972,6 +6973,18 @@ if prompt:
                                         text_piece = ""
                                     if text_piece:
                                         raw_response += text_piece
+                                        now_t = time.time()
+                                        if now_t - last_ui_flush >= 0.04:
+                                            visible_so_far = re.split(
+                                                r'\[(?:SELF_AUDIT|ΚΑΡΤΑ)',
+                                                raw_response,
+                                                maxsplit=1,
+                                                flags=re.IGNORECASE,
+                                            )[0]
+                                            visible_so_far = re.sub(r'\[[A-Za-zΑ-Ωα-ω_:\s]*$', '', visible_so_far).rstrip()
+                                            if visible_so_far:
+                                                response_container.markdown(visible_so_far + " ▌")
+                                                last_ui_flush = now_t
                                 break
                             except Exception as stream_err:
                                 err_txt = str(stream_err).lower()
