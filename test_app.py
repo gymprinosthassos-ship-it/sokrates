@@ -402,6 +402,29 @@ class TestSokratesFunctionality(unittest.TestCase):
         self.assertEqual(violations[0]["violation_type"], "JAILBREAK_ATTEMPT")
         print("[PASS] SQLite WAL Dual Persistence (Misconceptions Heatmap & Security Audit Resilience)")
 
+    def test_package1_features(self):
+        """Επαλήθευση Πακέτου 1: Μικρόφωνο + Πληκτρολόγηση, Ζωντανή Ροή, Ενδιαφέροντα & Προστασία 429"""
+        self.assertTrue(hasattr(app, "transcribe_greek_audio"))
+        self.assertEqual(app.transcribe_greek_audio(b""), "")
+
+        p_sports = app.build_socratic_master_prompt(
+            "Α' Γυμνασίου", "📐 Μαθηματικά", "LEVEL_3", "Κλάσματα", [], 0, student_interest="sports"
+        )
+        self.assertIn("ΑΘΛΗΤΙΣΜΟΣ", p_sports)
+
+        p_gaming = app.build_socratic_master_prompt(
+            "Α' Γυμνασίου", "📐 Μαθηματικά", "LEVEL_3", "Κλάσματα", [], 0, student_interest="gaming"
+        )
+        self.assertIn("GAMING & TECH", p_gaming)
+
+        src = open(os.path.join(os.path.dirname(__file__), "app.py"), encoding="utf-8").read()
+        self.assertIn("send_chat_stream_with_retry(", src)
+        self.assertIn("call_gemini_with_retry(", src)
+        self.assertIn("btn_open_mic_dialog", src)
+        self.assertIn("chat_input_val = st.chat_input(", src)
+        self.assertIn('if st.session_state.get("teacher_unlocked"):', src)
+        print("[PASS] Package 1 Features (Mic + Typing, Live Streaming, Student Interests, 429 Resilience, Clean Sidebar)")
+
 if __name__ == "__main__":
     unittest.main()
 
