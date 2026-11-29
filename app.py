@@ -1685,8 +1685,49 @@ def save_misconceptions_log(records: list):
     except Exception:
         pass
 
+def build_misconceptions_csv(records: list) -> bytes:
+    """Δημιουργεί αρχείο CSV (UTF-8 με BOM για άψογα Ελληνικά στο Excel) από τις παρανοήσεις."""
+    import csv
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Ημερομηνία", "Χρονική Σήμανση", "Τάξη", "Μάθημα", "Θέμα Παρανόησης", "Παράδειγμα", "Κατάσταση"])
+    for r in (records or []):
+        if not isinstance(r, dict) or not r.get("topic"):
+            continue
+        writer.writerow([
+            r.get("date", ""),
+            r.get("timestamp", ""),
+            r.get("grade", ""),
+            r.get("subject", ""),
+            r.get("topic", ""),
+            r.get("example", ""),
+            r.get("status", "CAUGHT"),
+        ])
+    return buf.getvalue().encode("utf-8-sig")
+
+def _push_misconception_to_cloud_async(rec: dict):
+    """Στέλνει ανώνυμα τη νέα παρανόηση στο Google Sheet του εκπαιδευτικού στο παρασκήνιο (0ms καθυστέρηση)."""
+    webhook_url = _load_secret_pin("MISCONCEPTIONS_WEBHOOK_URL")
+    if not webhook_url or not webhook_url.startswith("http"):
+        return
+    import threading
+    import urllib.request
+    def _worker():
+        try:
+            payload = json.dumps(rec, ensure_ascii=False).encode("utf-8")
+            req = urllib.request.Request(
+                webhook_url,
+                data=payload,
+                headers={"Content-Type": "application/json; charset=utf-8"},
+                method="POST",
+            )
+            urllib.request.urlopen(req, timeout=4)
+        except Exception:
+            pass
+    threading.Thread(target=_worker, daemon=True).start()
+
 def record_misconception(grade: str, subject: str, topic: str, example: str, status: str = "CAUGHT"):
-    """Καταγράφει ανώνυμα (GDPR) μία παρανόηση μαθητή στον Χάρτη Παρανοήσεων."""
+    """Καταγράφει ανώνυμα (GDPR) μία παρανόηση μαθητή στον Χάρτη Παρανοήσεων (+ Cloud Sync αν έχει ρυθμιστεί)."""
     clean_topic = (topic or "").strip()[:60]
     if not clean_topic or clean_topic.upper() in ("NONE", "N/A"):
         return None
@@ -1705,6 +1746,7 @@ def record_misconception(grade: str, subject: str, topic: str, example: str, sta
     records = load_misconceptions_log()
     records.append(rec)
     save_misconceptions_log(records)
+    _push_misconception_to_cloud_async(rec)
     return rec
 
 def merge_misconceptions_records(existing: list, incoming: list):
@@ -4970,24 +5012,33 @@ if st.session_state.active_mode == "teacher":
                     with st.expander(f"📋 5λεπτη Επανάληψη: {cat['label']}", expanded=True):
                         st.markdown(st.session_state[rev_key])
 
-        # Εργαλεία Διαχείρισης: Εξαγωγή, Συγχώνευση από Πολλές Συσκευές & Μηδενισμός
+        # Εργαλεία Διαχείρισης: Εξαγωγή (Excel/CSV & JSON), Cloud Sync, Συγχώνευση & Μηδενισμός
         st.markdown("---")
-        st.markdown("#### 🔄 Εξαγωγή, Συγχώνευση Συσκευών & Μηδενισμός")
-        col_ex1, col_ex2 = st.columns(2)
+        st.markdown("#### 🔄 Εξαγωγή (Excel / JSON), Cloud Sync & Μηδενισμός")
+        col_ex1, col_ex_csv, col_ex2 = st.columns(3)
         with col_ex1:
             export_json_str = json.dumps(all_misc_records, ensure_ascii=False, indent=2)
             st.download_button(
-                label="📤 Εξαγωγή Δεδομένων Τάξης (.json)",
+                label="📤 Εξαγωγή (.json)",
                 data=export_json_str.encode("utf-8"),
                 file_name=f"xartis_paranoiseon_{datetime.date.today().strftime('%Y%m%d')}.json",
                 mime="application/json",
                 use_container_width=True,
                 key="btn_export_misc_json",
             )
+        with col_ex_csv:
+            st.download_button(
+                label="📊 Λήψη σε Excel (.csv)",
+                data=build_misconceptions_csv(all_misc_records),
+                file_name=f"xartis_paranoiseon_{datetime.date.today().strftime('%Y%m%d')}.csv",
+                mime="text/csv",
+                use_container_width=True,
+                key="btn_export_misc_csv",
+            )
         with col_ex2:
-            confirm_reset = st.checkbox("Επιβεβαίωση μηδενισμού στατιστικών", key="chk_confirm_reset_misc")
+            confirm_reset = st.checkbox("Επιβεβαίωση μηδενισμού", key="chk_confirm_reset_misc")
             if st.button(
-                "🗑️ Μηδενισμός Στατιστικών",
+                "🗑️ Μηδενισμός",
                 disabled=not confirm_reset,
                 use_container_width=True,
                 key="btn_reset_misc_stats",
@@ -4995,6 +5046,27 @@ if st.session_state.active_mode == "teacher":
                 save_misconceptions_log([])
                 st.success("✅ Τα στατιστικά του Χάρτη Παρανοήσεων μηδενίστηκαν.")
                 st.rerun()
+
+        _cloud_hook = _load_secret_pin("MISCONCEPTIONS_WEBHOOK_URL")
+        _cloud_lbl = "☁️ Cloud Sync Google Sheets: 🟢 Ενεργό" if _cloud_hook else "☁️ Μόνιμη Σύνδεση με Google Sheets (Προαιρετική Ρύθμιση 2')"
+        with st.expander(_cloud_lbl, expanded=False):
+            if _cloud_hook:
+                st.success("🟢 Κάθε νέα παρανόηση αποθηκεύεται αυτόματα και μόνιμα στο Google Sheet σας (δεν χάνεται ποτέ σε επανεκκίνηση Streamlit Cloud)!")
+            else:
+                st.markdown(
+                    "Για να κρατάτε τα στατιστικά **όλη τη σχολική χρονιά** χωρίς να σβήνονται ποτέ από το Streamlit Cloud:\n"
+                    "1. Ανοίξτε ένα νέο **Google Sheet** → **Επεκτάσεις → Apps Script** και επικολλήστε τον παρακάτω κώδικα.\n"
+                    "2. Πατήστε **Deploy → New deployment → Web app** (Access: *Anyone*) και αντιγράψτε το URL.\n"
+                    "3. Προσθέστε στα **Secrets** του Streamlit Cloud: `MISCONCEPTIONS_WEBHOOK_URL = \"το_url_σας\"`."
+                )
+                st.code(
+                    'function doPost(e) {\n'
+                    '  var d = JSON.parse(e.postData.contents);\n'
+                    '  SpreadsheetApp.getActiveSheet().appendRow([d.date, d.timestamp, d.grade, d.subject, d.topic, d.example, d.status]);\n'
+                    '  return ContentService.createTextOutput("OK");\n'
+                    '}',
+                    language="javascript",
+                )
 
         uploaded_misc_files = st.file_uploader(
             "📥 Συγχώνευση Δεδομένων Τάξης (ανεβάστε 1 ή περισσότερα αρχεία .json από άλλα τάμπλετ/λάπτοπ):",

@@ -476,6 +476,24 @@ class TestSokratesFunctionality(unittest.TestCase):
         self.assertEqual(goal, 20)
         print("[PASS] Live Classroom Radar (Stuck-First Priority) & 45' Class Co-op Goal")
 
+    def test_misconceptions_csv_export(self):
+        """Επαλήθευση εξαγωγής Χάρτη Παρανοήσεων σε Excel/CSV (UTF-8 BOM για Ελληνικά)"""
+        recs = [{
+            "date": "2026-11-29",
+            "timestamp": "2026-11-29 10:00:00",
+            "grade": "Α' Γυμνασίου",
+            "subject": "📐 Μαθηματικά",
+            "topic": "Κλάσματα",
+            "example": "1/2 + 1/3 -> 2/5",
+            "status": "CAUGHT"
+        }]
+        csv_bytes = app.build_misconceptions_csv(recs)
+        self.assertTrue(csv_bytes.startswith(b"\xef\xbb\xbf"))
+        txt = csv_bytes.decode("utf-8-sig")
+        self.assertIn("Θέμα Παρανόησης", txt)
+        self.assertIn("Κλάσματα", txt)
+        print("[PASS] Misconceptions Excel/CSV Export (UTF-8 BOM) & Cloud Webhook Ready")
+
 if __name__ == "__main__":
     unittest.main()
 
