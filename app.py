@@ -1248,7 +1248,9 @@ st.markdown("""
     [data-testid="stSidebar"] [data-testid="stSelectbox"],
     [data-testid="stSidebar"] .st-key-side_grade_select,
     [data-testid="stSidebar"] .st-key-side_subject_select,
-    [data-testid="stSidebar"] .st-key-support_level_selector {
+    [data-testid="stSidebar"] .st-key-support_level_selector,
+    [data-testid="stSidebar"] .st-key-student_interest_selector,
+    [data-testid="stSidebar"] .st-key-chat_persona_selector {
         overflow: visible !important;
         padding-bottom: 3px !important;
     }
@@ -1272,6 +1274,33 @@ st.markdown("""
         box-shadow: none !important;
         color: #0c4a6e !important;
         font-weight: 700 !important;
+    }
+    /* Διαφορετικές αποχρώσεις του πράσινου για "Παραδείγματα" (απαλό πράσινο μέντας) & "Ρόλος" (σμαραγδί) */
+    [data-testid="stSidebar"] .st-key-student_interest_selector [role="group"],
+    [data-testid="stSidebar"] .st-key-student_interest_selector div:has(> input),
+    [data-testid="stSidebar"] .st-key-student_interest_selector div[data-baseweb="select"] > div {
+        background: linear-gradient(180deg, #ecfdf5 0%, #bbf7d0 52%, #86efac 100%) !important;
+        background-color: #bbf7d0 !important;
+        border: 1.5px solid #16a34a !important;
+        color: #14532d !important;
+        box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.92), inset 0 -2px 4px rgba(22, 163, 74, 0.16), 0 4px 0 #15803d, 0 7px 14px rgba(22, 163, 74, 0.22) !important;
+    }
+    [data-testid="stSidebar"] .st-key-student_interest_selector div[data-baseweb="select"] > div > div,
+    [data-testid="stSidebar"] .st-key-student_interest_selector input {
+        color: #14532d !important;
+    }
+    [data-testid="stSidebar"] .st-key-chat_persona_selector [role="group"],
+    [data-testid="stSidebar"] .st-key-chat_persona_selector div:has(> input),
+    [data-testid="stSidebar"] .st-key-chat_persona_selector div[data-baseweb="select"] > div {
+        background: linear-gradient(180deg, #d1fae5 0%, #6ee7b7 52%, #34d399 100%) !important;
+        background-color: #6ee7b7 !important;
+        border: 1.5px solid #059669 !important;
+        color: #064e3b !important;
+        box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.92), inset 0 -2px 4px rgba(5, 150, 105, 0.18), 0 4px 0 #047857, 0 7px 14px rgba(5, 150, 105, 0.24) !important;
+    }
+    [data-testid="stSidebar"] .st-key-chat_persona_selector div[data-baseweb="select"] > div > div,
+    [data-testid="stSidebar"] .st-key-chat_persona_selector input {
+        color: #064e3b !important;
     }
     [data-testid="stSidebar"] [data-testid="stExpander"] {
         margin-bottom: 0 !important;
