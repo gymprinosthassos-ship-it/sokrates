@@ -3663,10 +3663,8 @@ with st.sidebar:
             f'<div style="background:#fef9c3; border:1.5px solid #eab308; border-radius:10px; padding:5px 9px; font-size:0.78rem; color:#713f12; font-weight:700; margin-bottom:4px;">📌 Εστίαση: {html_lib.escape(focused_chapter_label[:85])}</div>',
             unsafe_allow_html=True,
         )
-        _para_excerpt = fetch_ebook_paragraph_excerpt(focused_para_url)
         book_topics = (
-            f"ΕΠΙΛΕΓΜΕΝΗ ΕΣΤΙΑΣΗ ΒΙΒΛΙΟΥ: {focused_chapter_label}\n"
-            + (f"ΑΚΡΙΒΕΣ ΚΕΙΜΕΝΟ ΠΑΡΑΓΡΑΦΟΥ ΣΧΟΛΙΚΟΥ ΒΙΒΛΙΟΥ (ebooks.edu.gr): {_para_excerpt}\n" if _para_excerpt else "")
+            f"ΕΠΙΛΕΓΜΕΝΗ ΕΣΤΙΑΣΗ ΒΙΒΛΙΟΥ ΙΕΠ: {focused_chapter_label} — Εστίασε αυστηρά στη συγκεκριμένη ενότητα/παράγραφο του επίσημου σχολικού βιβλίου.\n"
             + f"(Γενική ύλη μαθήματος: {book_topics})"
         )
         book_url = focused_para_url
