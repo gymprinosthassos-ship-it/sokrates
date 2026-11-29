@@ -10,6 +10,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from google import genai
 from google.genai import types
+from gemini_resilience import call_gemini_with_retry, send_chat_stream_with_retry
 
 # -------------------------------------------------------------
 # 0. Διαδρομές Αρχείων & Εικονιδίων
@@ -3451,23 +3452,24 @@ with st.sidebar:
             st.session_state.active_model = model_keys[model_labels.index(selected_model_label)]
             active_model = st.session_state.active_model
 
-            st.markdown("---")
-            st.markdown(f"**📋 Αρχείο Παραβιάσεων:** `{total_violations}`")
-            if os.path.exists(SECURITY_LOG_PATH):
-                with open(SECURITY_LOG_PATH, "r", encoding="utf-8") as f:
-                    log_data = f.read()
-                st.download_button(
-                    label="📥 Λήψη Log (.csv)",
-                    data=log_data.encode("utf-8"),
-                    file_name="security_violations.csv",
-                    mime="text/csv",
-                    use_container_width=True
-                )
-                log_lines = log_data.strip().split("\n")
-                if len(log_lines) > 1:
-                    st.code(log_lines[-1], language="text")
-            else:
-                st.caption("Δεν υπάρχουν καταγεγραμμένες παραβιάσεις.")
+            if st.session_state.get("teacher_unlocked"):
+                st.markdown("---")
+                st.markdown(f"**📋 Αρχείο Παραβιάσεων:** `{total_violations}`")
+                if os.path.exists(SECURITY_LOG_PATH):
+                    with open(SECURITY_LOG_PATH, "r", encoding="utf-8") as f:
+                        log_data = f.read()
+                    st.download_button(
+                        label="📥 Λήψη Log (.csv)",
+                        data=log_data.encode("utf-8"),
+                        file_name="security_violations.csv",
+                        mime="text/csv",
+                        use_container_width=True
+                    )
+                    log_lines = log_data.strip().split("\n")
+                    if len(log_lines) > 1:
+                        st.code(log_lines[-1], language="text")
+                else:
+                    st.caption("Δεν υπάρχουν καταγεγραμμένες παραβιάσεις.")
 
             st.markdown("---")
             st.caption("""
@@ -6512,7 +6514,8 @@ def transcribe_greek_audio(audio_bytes: bytes, mime_type: str = "audio/wav") -> 
                     temperature=0.0,
                     max_output_tokens=220,
                 )
-                resp = client.models.generate_content(
+                resp = call_gemini_with_retry(
+                    client.models.generate_content,
                     model=m_name,
                     contents=parts,
                     config=cfg,
@@ -6998,7 +7001,11 @@ if prompt:
                                     config=fast_cfg,
                                     history=history if history else None,
                                 )
-                                response = chat.send_message_stream(message_parts)
+                                response = send_chat_stream_with_retry(
+                                    chat,
+                                    message_parts,
+                                    status_placeholder=response_container,
+                                )
                                 last_ui_flush = 0.0
                                 for chunk in response:
                                     try:
