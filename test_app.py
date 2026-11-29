@@ -494,6 +494,21 @@ class TestSokratesFunctionality(unittest.TestCase):
         self.assertIn("Κλάσματα", txt)
         print("[PASS] Misconceptions Excel/CSV Export (UTF-8 BOM) & Cloud Webhook Ready")
 
+    def test_curriculum_toc_and_paragraph_focus(self):
+        """Επαλήθευση πλήρων επίσημων Περιεχομένων (57 βιβλία, Ενότητες & Παράγραφοι ebooks.edu.gr)"""
+        toc = app.load_curriculum_toc()
+        self.assertEqual(len(toc), 3)
+        total_books = sum(len(subjs) for subjs in toc.values())
+        total_paras = sum(
+            len(u.get("paragraphs", []))
+            for subjs in toc.values()
+            for b in subjs.values()
+            for u in b.get("units", [])
+        )
+        self.assertGreaterEqual(total_books, 55)
+        self.assertGreaterEqual(total_paras, 1500)
+        print(f"[PASS] Official IEP Curriculum TOC ({total_books} Books, {total_paras} Paragraphs with Direct Links)")
+
 if __name__ == "__main__":
     unittest.main()
 

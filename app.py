@@ -3357,6 +3357,41 @@ FAST_CHAT_MODELS = list(MODEL_OPTIONS.keys())
 active_model = st.session_state.get("active_model", "gemini-3.5-flash-lite")
 total_violations = get_violation_count()
 
+CURRICULUM_TOC_PATH = os.path.join(BASE_DIR, "curriculum_toc.json")
+
+@st.cache_data(show_spinner=False)
+def load_curriculum_toc() -> dict:
+    """Φορτώνει τα επίσημα Περιεχόμενα (Ενότητες, Κεφάλαια & Παράγραφοι) όλων των βιβλίων Γυμνασίου ΙΕΠ."""
+    if not os.path.exists(CURRICULUM_TOC_PATH):
+        return {}
+    try:
+        with open(CURRICULUM_TOC_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def fetch_ebook_paragraph_excerpt(para_url: str, max_chars: int = 2400) -> str:
+    """Αντλεί το ακριβές κείμενο της επιλεγμένης παραγράφου από το ebooks.edu.gr (με cache 1 ώρας)."""
+    if not para_url or "/html/" not in para_url or not (para_url.endswith(".html") or para_url.endswith(".htm")):
+        return ""
+    try:
+        import urllib.request
+        req = urllib.request.Request(para_url, headers={"User-Agent": "Mozilla/5.0"})
+        raw = urllib.request.urlopen(req, timeout=4).read().decode("utf-8", errors="ignore")
+        # Αφαίρεση scripts, styles και dropdown περιεχομένων
+        cleaned = re.sub(r'<(script|style|select|header|nav)[^>]*>.*?</\1>', ' ', raw, flags=re.S | re.I)
+        cleaned = html_lib.unescape(re.sub(r'<[^>]+>', ' ', cleaned))
+        cleaned = re.sub(r'\s+', ' ', cleaned).strip()
+        # Αφαίρεση τυπικής κεφαλίδας player του ebooks.edu.gr αν υπάρχει
+        for marker in ("Απόκρυψη banner", "Εμφάνιση banner", "Βιβλίο Μαθητή (Εμπλουτισμένο)"):
+            if marker in cleaned[:400]:
+                cleaned = cleaned.split(marker, 1)[-1].strip()
+        return cleaned[:max_chars] if len(cleaned) >= 60 else ""
+    except Exception:
+        return ""
+
 @st.dialog("🎛️ Διαδραστικά Μίνι-Εργαστήρια", width="large")
 def show_interactive_labs_dialog():
     tab_eq, tab_fr, tab_py = st.tabs([
@@ -3574,24 +3609,75 @@ with st.sidebar:
             st.session_state.messages = [{"role": "assistant", "content": "Χαίρε! Πώς μπορώ να σε βοηθήσω;"}]
         st.rerun()
 
-    # Ανάκτηση πληροφοριών βιβλίου & ύλης για το επιλεγμένο μάθημα (αποκλειστικά τρέχοντα βιβλία ΙΕΠ / ebooks.edu.gr)
+    # Ανάκτηση πληροφοριών βιβλίου & επίσημων Περιεχομένων ΙΕΠ (Ενότητες -> Κεφάλαια -> Παράγραφοι)
     current_book_info = GYMNASIO_DATA[selected_grade]["subjects"][selected_subject]
     book_url = current_book_info.get("url", "http://ebooks.edu.gr")
     book_topics = current_book_info.get("topics", "")
 
-    # Κουμπί Σχολικού Βιβλίου (ΙΕΠ — ebooks.edu.gr)
+    _toc_all = load_curriculum_toc()
+    _toc_book = _toc_all.get(selected_grade, {}).get(selected_subject, {})
+    _toc_units = _toc_book.get("units", []) if isinstance(_toc_book, dict) else []
+
+    focused_chapter_label = ""
+    focused_para_url = book_url
+
+    # Πτυσσόμενο: Επιλογή Θεματικής Ενότητας, Κεφαλαίου & Παραγράφου (ΙΕΠ)
+    with st.container(key="side_exp_yli"):
+        with st.expander("📑 Κεφάλαια & Παράγραφοι", expanded=False):
+            if _toc_units:
+                unit_titles = ["Όλη η ύλη του μαθήματος"] + [u["title"] for u in _toc_units]
+                sel_unit_title = st.selectbox(
+                    "📚 Ενότητα / Κεφάλαιο:",
+                    options=unit_titles,
+                    index=0,
+                    key=f"toc_unit_{selected_grade}_{selected_subject}",
+                )
+                if sel_unit_title != "Όλη η ύλη του μαθήματος":
+                    sel_unit_obj = next((u for u in _toc_units if u["title"] == sel_unit_title), None)
+                    if sel_unit_obj:
+                        focused_chapter_label = sel_unit_obj["title"]
+                        focused_para_url = sel_unit_obj.get("url") or book_url
+                        paras = sel_unit_obj.get("paragraphs", [])
+                        if paras:
+                            para_titles = ["Όλο το κεφάλαιο"] + [p["title"] for p in paras]
+                            sel_para_title = st.selectbox(
+                                "📌 Παράγραφος:",
+                                options=para_titles,
+                                index=0,
+                                key=f"toc_para_{selected_grade}_{selected_subject}_{sel_unit_title[:25]}",
+                            )
+                            if sel_para_title != "Όλο το κεφάλαιο":
+                                sel_para_obj = next((p for p in paras if p["title"] == sel_para_title), None)
+                                if sel_para_obj:
+                                    focused_chapter_label = f"{sel_unit_obj['title']} → {sel_para_obj['title']}"
+                                    focused_para_url = sel_para_obj.get("url") or focused_para_url
+            else:
+                st.write(book_topics)
+            st.caption("🌐 Πηγή: Επίσημα Ψηφιακά Βιβλία ΙΕΠ (ebooks.edu.gr)")
+
+    st.session_state.focused_chapter_label = focused_chapter_label
+    st.session_state.focused_para_url = focused_para_url
+
+    if focused_chapter_label:
+        st.markdown(
+            f'<div style="background:#fef9c3; border:1.5px solid #eab308; border-radius:10px; padding:5px 9px; font-size:0.78rem; color:#713f12; font-weight:700; margin-bottom:4px;">📌 Εστίαση: {html_lib.escape(focused_chapter_label[:85])}</div>',
+            unsafe_allow_html=True,
+        )
+        _para_excerpt = fetch_ebook_paragraph_excerpt(focused_para_url)
+        book_topics = (
+            f"ΕΠΙΛΕΓΜΕΝΗ ΕΣΤΙΑΣΗ ΒΙΒΛΙΟΥ: {focused_chapter_label}\n"
+            + (f"ΑΚΡΙΒΕΣ ΚΕΙΜΕΝΟ ΠΑΡΑΓΡΑΦΟΥ ΣΧΟΛΙΚΟΥ ΒΙΒΛΙΟΥ (ebooks.edu.gr): {_para_excerpt}\n" if _para_excerpt else "")
+            + f"(Γενική ύλη μαθήματος: {book_topics})"
+        )
+        book_url = focused_para_url
+
+    # Κουμπί Σχολικού Βιβλίου (ανοίγει απευθείας τη συγκεκριμένη παράγραφο αν έχει επιλεγεί!)
     st.link_button(
-        label="📖 Άνοιγμα Σχολικού Βιβλίου",
+        label="📖 Άνοιγμα Παραγράφου Βιβλίου" if focused_chapter_label else "📖 Άνοιγμα Σχολικού Βιβλίου",
         url=book_url,
-        help="Ανοίγει το επίσημο ψηφιακό βιβλίο του ΙΕΠ (ebooks.edu.gr)",
+        help="Ανοίγει το επίσημο ψηφιακό βιβλίο του ΙΕΠ (ebooks.edu.gr) στη συγκεκριμένη σελίδα",
         use_container_width=True
     )
-
-    # Πτυσσόμενα εργαλεία μαθήματος (Ύλη & Εποπτικές Κάρτες)
-    with st.container(key="side_exp_yli"):
-        with st.expander("📑 Ύλη & Κεφάλαια", expanded=False):
-            st.write(book_topics)
-            st.caption("🌐 Πηγή: Επίσημα Ψηφιακά Βιβλία ΙΕΠ (ebooks.edu.gr)")
 
     with st.container(key="side_exp_cards"):
         with st.expander("🖼️ Εποπτικές Κάρτες", expanded=False):
