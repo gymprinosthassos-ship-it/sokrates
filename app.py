@@ -5065,7 +5065,7 @@ if st.session_state.active_mode == "teacher":
                 key="btn_export_misc_csv",
             )
         with col_ex2:
-            confirm_reset = st.checkbox("Επιβεβαίωση μηδενισμού", key="chk_confirm_reset_misc")
+            confirm_reset = bool(st.session_state.get("chk_confirm_reset_misc", False))
             if st.button(
                 "🗑️ Μηδενισμός",
                 disabled=not confirm_reset,
@@ -5075,6 +5075,7 @@ if st.session_state.active_mode == "teacher":
                 save_misconceptions_log([])
                 st.success("✅ Τα στατιστικά του Χάρτη Παρανοήσεων μηδενίστηκαν.")
                 st.rerun()
+            st.checkbox("Επιβεβαίωση μηδενισμού", key="chk_confirm_reset_misc")
 
         _cloud_hook = _load_secret_pin("MISCONCEPTIONS_WEBHOOK_URL")
         _cloud_lbl = "☁️ Cloud Sync Google Sheets: 🟢 Ενεργό" if _cloud_hook else "☁️ Μόνιμη Σύνδεση με Google Sheets (Προαιρετική Ρύθμιση 2')"
