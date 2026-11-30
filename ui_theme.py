@@ -619,15 +619,18 @@ CUSTOM_CSS = """
 """
 
 def render_html_iframe(html_str: str, height: int = 0, width=None, scrolling: bool = False):
-    """Ασφαλής εμφάνιση HTML/JS συμβατή τόσο με το νέο st.iframe (Streamlit >= 1.64) όσο και με παλαιότερες εκδόσεις."""
+    """Ασφαλής εμφάνιση HTML/JS συμβατή με όλες τις εκδόσεις Streamlit (st.iframe με αυτόματο fallback)."""
     if hasattr(st, "iframe"):
-        if isinstance(height, int) and height <= 0:
-            h = 1
-            w = 1 if width is None else (max(1, int(width)) if isinstance(width, int) else width)
-        else:
-            h = height
-            w = "stretch" if width is None else (max(1, int(width)) if isinstance(width, int) else width)
-        return st.iframe(html_str, height=h, width=w)
+        try:
+            if isinstance(height, int) and height <= 0:
+                h = 1
+                w = 1 if width is None else (max(1, int(width)) if isinstance(width, int) else width)
+            else:
+                h = height
+                w = "stretch" if width is None else (max(1, int(width)) if isinstance(width, int) else width)
+            return st.iframe(html_str, height=h, width=w)
+        except Exception:
+            pass
     kwargs = {"height": height, "scrolling": scrolling}
     if width is not None:
         kwargs["width"] = width

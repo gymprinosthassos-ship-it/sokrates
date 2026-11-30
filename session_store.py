@@ -17,11 +17,12 @@ import time
 import json
 import sqlite3
 import datetime
+import tempfile
 from contextlib import contextmanager
 from typing import Dict, List, Optional, Any, Tuple
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "socrates_sessions.db")
+DB_PATH = os.path.join(tempfile.gettempdir(), "socrates_sessions.db")
 
 @contextmanager
 def _get_connection(db_path: str = DB_PATH):
