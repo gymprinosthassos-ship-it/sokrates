@@ -14,7 +14,25 @@ from google.genai import types
 from gemini_resilience import call_gemini_with_retry, send_chat_stream_with_retry
 from interactive_labs import INTERACTIVE_LABS, get_lab_html
 from session_store import save_session, load_session, delete_session, cleanup_old_sessions
-from ui_theme import apply_wake_lock_and_keepalive, render_recovery_banner, render_html_iframe
+from ui_theme import apply_wake_lock_and_keepalive, render_recovery_banner
+
+def render_html_iframe(html_str: str, height: int = 0, width=None, scrolling: bool = False):
+    """Ασφαλής εμφάνιση HTML/JS συμβατή με όλες τις εκδόσεις Streamlit (st.iframe με αυτόματο fallback)."""
+    if hasattr(st, "iframe"):
+        try:
+            if isinstance(height, int) and height <= 0:
+                h = 1
+                w = 1 if width is None else (max(1, int(width)) if isinstance(width, int) else width)
+            else:
+                h = height
+                w = "stretch" if width is None else (max(1, int(width)) if isinstance(width, int) else width)
+            return st.iframe(html_str, height=h, width=w)
+        except Exception:
+            pass
+    kwargs = {"height": height, "scrolling": scrolling}
+    if width is not None:
+        kwargs["width"] = width
+    return components.html(html_str, **kwargs)
 
 # -------------------------------------------------------------
 # 0. Διαδρομές Αρχείων & Εικονιδίων
