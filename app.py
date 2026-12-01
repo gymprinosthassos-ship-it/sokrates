@@ -4402,83 +4402,26 @@ def run_teacher_ai_stream(prompt_text: str, stream_container, max_tokens: int = 
 # 10.5. ΒΟΗΘΟΣ ΕΚΠΑΙΔΕΥΤΙΚΟΥ (ΑΣΚΗΣΕΙΣ, ΑΠΛΟΠΟΙΗΤΗΣ & ΑΠΟΤΙΜΗΣΗ)
 # -------------------------------------------------------------
 if st.session_state.active_mode == "teacher":
-    # Αυτόματο κλείδωμα Λειτουργίας Καθηγητή μετά από 15 λεπτά αδράνειας (ασφάλεια διαδραστικού πίνακα στο διάλειμμα)
-    if st.session_state.get("teacher_unlocked", False):
-        last_t_act = float(st.session_state.get("teacher_last_activity", 0) or 0)
-        if last_t_act > 0 and (time.time() - last_t_act) > 900:
-            st.session_state.teacher_unlocked = False
-            st.session_state.teacher_last_activity = 0.0
-            st.warning("🔒 Η Λειτουργία Καθηγητή κλειδώθηκε αυτόματα λόγω αδράνειας (15 λεπτά) για ασφάλεια στην τάξη.")
-        else:
-            st.session_state.teacher_last_activity = time.time()
+    # Άμεση είσοδος στην Πόρτα Εκπαιδευτικού χωρίς PIN (μηδενική τριβή για τους συναδέλφους)
+    st.session_state.teacher_unlocked = True
 
-    # Έλεγχος Κωδικού (μόνο αν ο χρήστης επιλέξει ρητά κλείδωμα)
-    if not st.session_state.teacher_unlocked:
-        tp_art = get_game_art_uri("teacher_portal")
-        tp_visual = (
-            f'<img src="{tp_art}" alt="Βοηθός Εκπαιδευτικού" style="width:92px; height:92px; border-radius:20px; border:2.5px solid #4ade80; box-shadow:0 6px 18px rgba(22,101,52,0.18); margin-bottom:10px; object-fit:cover;" />'
-            if tp_art else '<div style="font-size: 2.8rem; margin-bottom: 0.4rem;">👩‍🏫 🔐</div>'
-        )
-        st.markdown(f"""
-        <div style="background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 55%, #edf5fd 100%); border: 2px solid #86efac; border-radius: 18px; padding: 24px 20px; text-align: center; box-shadow: 0 8px 24px rgba(15, 60, 120, 0.11); margin-top: 0.8rem; margin-bottom: 1.4rem;">
-            {tp_visual}
-            <h2 style="color: #0c335e; margin: 0 0 0.45rem 0; font-size: 1.6rem;">👩‍🏫 Πόρτα Εκπαιδευτικού — Γραφείο Καθηγητή</h2>
-            <p style="color: #335372; font-size: 0.98rem; max-width: 640px; margin: 0 auto 0.9rem auto; line-height: 1.5;">
-                Έτοιμα εργαλεία <b>1-κλικ</b> πάνω στην επίσημη ύλη ΙΕΠ, για να κερδίζετε χρόνο στην προετοιμασία και ζωντάνια στον διαδραστικό πίνακα:
-            </p>
-            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:680px; margin:0 auto;">
-                <span style="background:#ffffff; border:1.5px solid #93c5fd; color:#1e3a8a; border-radius:12px; padding:7px 13px; font-size:0.88rem; font-weight:700;">📄 Φύλλο Εργασίας σε Word (10")</span>
-                <span style="background:#ffffff; border:1.5px solid #a7f3d0; color:#065f46; border-radius:12px; padding:7px 13px; font-size:0.88rem; font-weight:700;">🎬 Παρουσίαση Πίνακα (45')</span>
-                <span style="background:#ffffff; border:1.5px solid #fbcfe8; color:#9d174d; border-radius:12px; padding:7px 13px; font-size:0.88rem; font-weight:700;">🎮 Παιχνίδι Τάξης 5' (χωρίς tablets!)</span>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        col_p1, col_p2, col_p3 = st.columns([1, 2, 1])
-        with col_p2:
-            entered_t_pwd = st.text_input("🔑 Κωδικός Πρόσβασης Εκπαιδευτικού (PIN):", type="password", placeholder="Εισάγετε τον κωδικό...", key="teacher_gate_key")
-            unlock_t_btn = st.button("🔓 Άνοιγμα Βοηθού Εκπαιδευτικού", type="primary", use_container_width=True)
-            if unlock_t_btn:
-                if not (TEACHER_PORTAL_PIN or TEACHER_UNLOCK_PIN):
-                    st.warning("⚠️ Δεν έχει οριστεί κωδικός εκπαιδευτικού στις ρυθμίσεις ασφαλείας (Secrets).")
-                elif verify_pin(entered_t_pwd, TEACHER_PORTAL_PIN, TEACHER_UNLOCK_PIN):
-                    st.session_state.teacher_unlocked = True
-                    st.session_state.teacher_last_activity = time.time()
-                    st.success("✅ Επιτυχής είσοδος! Καλωσήρθατε στον Βοηθό Εκπαιδευτικού.")
-                    st.rerun()
-                else:
-                    st.error("❌ Λανθασμένος κωδικός πρόσβασης. Προσπαθήστε ξανά.")
-            if st.button("⬅️ Πίσω", use_container_width=True, key="teacher_gate_back_btn"):
-                st.session_state.active_mode = "student"
-                try:
-                    if "mode" in st.query_params:
-                        del st.query_params["mode"]
-                except Exception:
-                    pass
-                st.rerun()
-        st.stop()
-
-    # --- ΕΦΟΣΟΝ ΕΧΕΙ ΞΕΚΛΕΙΔΩΘΕΙ (ΕΚΠΑΙΔΕΥΤΙΚΟ WORKSPACE ΜΕ 3 ΚΑΡΤΕΛΕΣ) ---
-    col_th1, col_th_back, col_th2 = st.columns([2.6, 0.85, 1.15])
+    col_th1, col_th_back = st.columns([3.8, 1.0])
     with col_th1:
         st.markdown("""
         <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.4rem;">
             <span style="background: #1d4ed8; color: #ffffff; padding: 4px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 700;">👩‍🏫 Γραφείο Καθηγητή</span>
-            <span style="color: #0f3460; font-size: 1.15rem; font-weight: 700;">Φύλλα Εργασίας, Απλοποιητής & Αποτίμηση</span>
+            <span style="color: #0f3460; font-size: 1.15rem; font-weight: 700;">Φύλλα Εργασίας, Παρουσιάσεις & Παιχνίδια Πίνακα</span>
         </div>
         """, unsafe_allow_html=True)
     with col_th_back:
         if st.button("⬅️ Πίσω", use_container_width=True, key="teacher_back_to_student_btn"):
             st.session_state.active_mode = "student"
+            st.session_state.teacher_unlocked = False
             try:
                 if "mode" in st.query_params:
                     del st.query_params["mode"]
             except Exception:
                 pass
-            st.rerun()
-    with col_th2:
-        if st.button("🔒 Κλείδωμα για Μαθητές", use_container_width=True):
-            st.session_state.teacher_unlocked = False
             st.rerun()
 
     # ==========================================================
