@@ -4424,38 +4424,59 @@ if st.session_state.active_mode == "teacher":
                 pass
             st.rerun()
 
+    # Κεντρικό Αναδυόμενο Μενού Πύλης Εκπαιδευτικού (καθαρή, ήρεμη πλοήγηση)
+    _TEACHER_MENU_OPTIONS = [
+        "⚡ Γρήγορη Εκκίνηση 1-Κλικ (Word • Παρουσίαση • 10 Παιχνίδια)",
+        "📝 Φύλλα Εργασίας & Κριτήρια (Word .docx)",
+        "🎬 45λεπτη Παρουσίαση Διαδραστικού Πίνακα",
+        "✂️ Απλοποιητής Κειμένου (Ειδική Αγωγή / ΕΑΕ)",
+        "📊 Αποτίμηση & Ρουμπρίκες Αξιολόγησης",
+        "🗺️ Χάρτης Παρανοήσεων Τάξης",
+        "📡 Ζωντανό Ραντάρ Τάξης & Ομαδικός Στόχος 45'",
+        "🎮 Ρύθμιση Παιχνιδιών για Tablets Μαθητών",
+    ]
+    if st.session_state.get("_jump_teacher_menu") in _TEACHER_MENU_OPTIONS:
+        st.session_state.teacher_portal_menu = st.session_state.pop("_jump_teacher_menu")
+
+    _t_menu = st.selectbox(
+        "📂 Επιλέξτε Εργαλείο Εκπαιδευτικού:",
+        _TEACHER_MENU_OPTIONS,
+        key="teacher_portal_menu",
+    )
+
     # ==========================================================
     # ΠΟΡΤΑ ΕΚΠΑΙΔΕΥΤΙΚΟΥ: ΓΡΗΓΟΡΑ ΕΡΓΑΛΕΙΑ 1-ΚΛΙΚ (3 ΚΑΡΤΕΣ)
     # ==========================================================
-    _q_focus_lbl = st.session_state.get("focused_chapter_label", "")
-    _q_scope_txt = f"<b>{html_lib.escape(selected_grade)}</b> • <b>{html_lib.escape(selected_subject)}</b>" + (
-        f" • <span style='color:#92400e;'>📌 {html_lib.escape(_q_focus_lbl[:70])}</span>" if _q_focus_lbl else ""
-    )
-    st.markdown(f"""
-    <div style="background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%); border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 10px 14px; margin-bottom: 0.6rem;">
-        <div style="font-size: 0.95rem; font-weight: 800; color: #0c335e; margin-bottom: 2px;">⚡ Γρήγορη Εκκίνηση 1-Κλικ (για το μάθημα της επόμενης ώρας)</div>
-        <div style="font-size: 0.84rem; color: #334155;">Τρέχουσα επιλογή από το πλαϊνό μενού: {_q_scope_txt}</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    quick_custom_topic = st.text_input(
-        "📌 Θέμα / Παράγραφος (προαιρετικό — αν μείνει κενό, παίρνει την επιλεγμένη ενότητα/ύλη από αριστερά):",
-        value=_q_focus_lbl,
-        placeholder="π.χ. Πυθαγόρειο Θεώρημα, Ο Ιουστινιανός, Φωτοσύνθεση...",
-        key="quick_teacher_topic_input",
-    )
-
-    q_col1, q_col2, q_col3 = st.columns(3)
-    with q_col1:
-        st.markdown("""
-        <div style="background:#ffffff; border:1.5px solid #93c5fd; border-radius:14px; padding:12px 12px 8px 12px; min-height:112px;">
-            <div style="font-size:1.0rem; font-weight:800; color:#1e3a8a; margin-bottom:4px;">📄 Φύλλο Εργασίας (Word)</div>
-            <div style="font-size:0.83rem; color:#475569; line-height:1.4;">Έτοιμο διαβαθμισμένο φύλλο 3 βημάτων + απαντήσεις για φωτοτυπία σε ~10".</div>
+    if _t_menu == "⚡ Γρήγορη Εκκίνηση 1-Κλικ (Word • Παρουσίαση • 10 Παιχνίδια)":
+        _q_focus_lbl = st.session_state.get("focused_chapter_label", "")
+        _q_scope_txt = f"<b>{html_lib.escape(selected_grade)}</b> • <b>{html_lib.escape(selected_subject)}</b>" + (
+            f" • <span style='color:#92400e;'>📌 {html_lib.escape(_q_focus_lbl[:70])}</span>" if _q_focus_lbl else ""
+        )
+        st.markdown(f"""
+        <div style="background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%); border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 10px 14px; margin-bottom: 0.6rem;">
+            <div style="font-size: 0.95rem; font-weight: 800; color: #0c335e; margin-bottom: 2px;">⚡ Γρήγορη Εκκίνηση 1-Κλικ (για το μάθημα της επόμενης ώρας)</div>
+            <div style="font-size: 0.84rem; color: #334155;">Τρέχουσα επιλογή από το πλαϊνό μενού: {_q_scope_txt}</div>
         </div>
         """, unsafe_allow_html=True)
-        if st.button("⚡ Φτιάξε Φύλλο σε Word", type="primary", use_container_width=True, key="quick_t_word_btn"):
-            _qt = (quick_custom_topic or "").strip()
-            _q_prompt = f"""
+
+        quick_custom_topic = st.text_input(
+            "📌 Θέμα / Παράγραφος (προαιρετικό — αν μείνει κενό, παίρνει την επιλεγμένη ενότητα/ύλη από αριστερά):",
+            value=_q_focus_lbl,
+            placeholder="π.χ. Πυθαγόρειο Θεώρημα, Ο Ιουστινιανός, Φωτοσύνθεση...",
+            key="quick_teacher_topic_input",
+        )
+
+        q_col1, q_col2, q_col3 = st.columns(3)
+        with q_col1:
+            st.markdown("""
+            <div style="background:#ffffff; border:1.5px solid #93c5fd; border-radius:14px; padding:12px 12px 8px 12px; min-height:112px;">
+                <div style="font-size:1.0rem; font-weight:800; color:#1e3a8a; margin-bottom:4px;">📄 Φύλλο Εργασίας (Word)</div>
+                <div style="font-size:0.83rem; color:#475569; line-height:1.4;">Έτοιμο διαβαθμισμένο φύλλο 3 βημάτων + απαντήσεις για φωτοτυπία σε ~10".</div>
+            </div>
+            """, unsafe_allow_html=True)
+            if st.button("⚡ Φτιάξε Φύλλο σε Word", type="primary", use_container_width=True, key="quick_t_word_btn"):
+                _qt = (quick_custom_topic or "").strip()
+                _q_prompt = f"""
 Είσαι έμπειρος Έλληνας εκπαιδευτικός Γυμνασίου.
 Δημιούργησε ένα ΣΥΝΤΟΜΟ, ΚΑΘΑΡΟ και ΕΤΟΙΜΟ ΓΙΑ ΦΩΤΟΤΥΠΙΑ Φύλλο Εργασίας βασισμένο στην επίσημη ύλη ΙΕΠ.
 - Τάξη: {selected_grade}
@@ -4473,113 +4494,122 @@ if st.session_state.active_mode == "teacher":
 ## ✅ ΕΝΔΕΙΚΤΙΚΕΣ ΑΠΑΝΤΗΣΕΙΣ (ΓΙΑ ΤΟΝ ΕΚΠΑΙΔΕΥΤΙΚΟ)
 ## 📊 ΚΛΙΜΑΚΑ ΑΞΙΟΛΟΓΗΣΗΣ
 """
-            _q_box = st.empty()
-            try:
-                _out_q, _m_q, _sec_q = run_teacher_ai_stream(_q_prompt, _q_box, max_tokens=3600)
-                _q_box.empty()
-                if _out_q:
-                    st.session_state.teacher_output = _out_q
-                    st.session_state.quick_word_ready = True
-                    st.toast(f"✅ Το Φύλλο Εργασίας είναι έτοιμο σε {_sec_q:.1f}δλ.!", icon="📄")
+                _q_box = st.empty()
+                try:
+                    _out_q, _m_q, _sec_q = run_teacher_ai_stream(_q_prompt, _q_box, max_tokens=3600)
+                    _q_box.empty()
+                    if _out_q:
+                        st.session_state.teacher_output = _out_q
+                        st.session_state.quick_word_ready = True
+                        st.toast(f"✅ Το Φύλλο Εργασίας είναι έτοιμο σε {_sec_q:.1f}δλ.!", icon="📄")
+                    else:
+                        st.error("⚠️ Προσωρινή καθυστέρηση AI. Δοκιμάστε ξανά.")
+                except Exception as _qe:
+                    _q_box.empty()
+                    st.error(f"⚠️ Σφάλμα: {_qe}")
+
+            if st.session_state.get("quick_word_ready") and st.session_state.get("teacher_output"):
+                _clean_q = selected_subject.split()[1] if len(selected_subject.split()) > 1 else "mathima"
+                _q_docx = build_school_docx(
+                    title=f"Φύλλο Εργασίας — {selected_subject}",
+                    subtitle=f"{selected_grade}  •  {datetime.date.today().strftime('%d/%m/%Y')}",
+                    markdown_body=st.session_state.teacher_output,
+                    include_student_header=True,
+                    split_solutions_page=True,
+                )
+                if _q_docx:
+                    st.download_button(
+                        label="⬇️ Κατέβασμα Word (.docx)",
+                        data=_q_docx,
+                        file_name=f"Fyllo_{selected_grade[:2]}_{_clean_q}_{datetime.date.today().strftime('%Y%m%d')}.docx",
+                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        use_container_width=True,
+                        key="quick_t_word_dl",
+                    )
+
+        with q_col2:
+            st.markdown("""
+            <div style="background:#ffffff; border:1.5px solid #6ee7b7; border-radius:14px; padding:12px 12px 8px 12px; min-height:112px;">
+                <div style="font-size:1.0rem; font-weight:800; color:#065f46; margin-bottom:4px;">🎬 Παρουσίαση Πίνακα (45')</div>
+                <div style="font-size:0.83rem; color:#475569; line-height:1.4;">5 έτοιμες διαφάνειες (Αφόρμηση → Έννοιες → Διάγραμμα → Κουίζ) για προβολή στην τάξη.</div>
+            </div>
+            """, unsafe_allow_html=True)
+            if st.button("⚡ Φτιάξε Παρουσίαση 45'", type="primary", use_container_width=True, key="quick_t_slides_btn"):
+                _lt = (quick_custom_topic or "").strip() or selected_subject
+                with st.spinner("🎬 Ο Σωκράτης στήνει τις 5 διαφάνειες για τον πίνακα (~5 δλ.)..."):
+                    _parsed_l, _m_l, _dur_l = generate_45min_lesson_json(
+                        selected_grade, selected_subject, _lt, book_topics, ""
+                    )
+                if _parsed_l:
+                    st.session_state.lesson_slides_data = _parsed_l
+                    st.session_state.lesson_slide_idx = 0
+                    st.session_state.quick_slides_ready = True
+                    st.session_state._jump_teacher_menu = "🎬 45λεπτη Παρουσίαση Διαδραστικού Πίνακα"
+                    st.rerun()
                 else:
-                    st.error("⚠️ Προσωρινή καθυστέρηση AI. Δοκιμάστε ξανά.")
-            except Exception as _qe:
-                _q_box.empty()
-                st.error(f"⚠️ Σφάλμα: {_qe}")
+                    st.error("⚠️ Δεν ήταν δυνατή η δημιουργία παρουσίασης. Δοκιμάστε ξανά.")
 
-        if st.session_state.get("quick_word_ready") and st.session_state.get("teacher_output"):
-            _clean_q = selected_subject.split()[1] if len(selected_subject.split()) > 1 else "mathima"
-            _q_docx = build_school_docx(
-                title=f"Φύλλο Εργασίας — {selected_subject}",
-                subtitle=f"{selected_grade}  •  {datetime.date.today().strftime('%d/%m/%Y')}",
-                markdown_body=st.session_state.teacher_output,
-                include_student_header=True,
-                split_solutions_page=True,
+        with q_col3:
+            st.markdown("""
+            <div style="background:#ffffff; border:1.5px solid #f9a8d4; border-radius:14px; padding:12px 12px 8px 12px; min-height:112px;">
+                <div style="font-size:1.0rem; font-weight:800; color:#9d174d; margin-bottom:4px;">🎮 Όλα τα 10 Παιχνίδια Πίνακα</div>
+                <div style="font-size:0.83rem; color:#475569; line-height:1.4;">Διαλέξτε από όλα τα 10 παιχνίδια και παίξτε στον πίνακα — <b>χωρίς tablets!</b></div>
+            </div>
+            """, unsafe_allow_html=True)
+            _board_game_map = {
+                "🎮 Όλα τα 10 Παιχνίδια (Αίθουσα Παιχνιδιών)": None,
+                "⚔️ Μονομαχία 2 Παικτών": "duel",
+                "🕵️ Βρες το Λάθος του Σωκράτη!": "detective",
+                "⚖️ Μύθος ή Αλήθεια;": "myth_truth",
+                "🔐 Απόδραση από τη Βιβλιοθήκη": "escape",
+                "🏔️ Πρόκληση 5 Επιπέδων": "ladder5",
+                "🔤 Κρεμάλα Γνώσεων": "hangman",
+                "🎡 Τροχός της Τύχης": "wheel",
+                "📦 Άνοιξε το Κουτί": "open_box",
+                "🗂️ Ταξινόμηση σε 2 Καλάθια": "group_sort",
+                "🧩 Αντιστοίχιση Ζευγαριών": "match_up",
+            }
+            _sel_bg_lbl = st.selectbox(
+                "Επιλογή Παιχνιδιού Πίνακα:",
+                list(_board_game_map.keys()),
+                label_visibility="collapsed",
+                key="quick_t_board_game_sel",
             )
-            if _q_docx:
-                st.download_button(
-                    label="⬇️ Κατέβασμα Word (.docx)",
-                    data=_q_docx,
-                    file_name=f"Fyllo_{selected_grade[:2]}_{_clean_q}_{datetime.date.today().strftime('%Y%m%d')}.docx",
-                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    use_container_width=True,
-                    key="quick_t_word_dl",
-                )
+            if st.button("▶️ Άνοιγμα στον Πίνακα!", type="primary", use_container_width=True, key="quick_t_board_game_btn"):
+                _gid = _board_game_map[_sel_bg_lbl]
+                st.session_state.board_game_mode = True
+                st.session_state.active_mode = "student"
+                st.session_state.duel_mode_active = True
+                st.session_state.active_game_id = _gid
+                if _gid == "duel":
+                    st.session_state.duel_state = None
+                elif _gid in ("detective", "myth_truth", "escape", "ladder5"):
+                    st.session_state.mini_game_state = None
+                elif _gid == "hangman":
+                    st.session_state.hangman_state = None
+                elif _gid in ("wheel", "open_box", "group_sort", "match_up"):
+                    st.session_state.ww_state = None
+                st.rerun()
 
-    with q_col2:
-        st.markdown("""
-        <div style="background:#ffffff; border:1.5px solid #6ee7b7; border-radius:14px; padding:12px 12px 8px 12px; min-height:112px;">
-            <div style="font-size:1.0rem; font-weight:800; color:#065f46; margin-bottom:4px;">🎬 Παρουσίαση Πίνακα (45')</div>
-            <div style="font-size:0.83rem; color:#475569; line-height:1.4;">5 έτοιμες διαφάνειες (Αφόρμηση → Έννοιες → Διάγραμμα → Κουίζ) για προβολή στην τάξη.</div>
-        </div>
-        """, unsafe_allow_html=True)
-        if st.button("⚡ Φτιάξε Παρουσίαση 45'", type="primary", use_container_width=True, key="quick_t_slides_btn"):
-            _lt = (quick_custom_topic or "").strip() or selected_subject
-            with st.spinner("🎬 Ο Σωκράτης στήνει τις 5 διαφάνειες για τον πίνακα (~5 δλ.)..."):
-                _parsed_l, _m_l, _dur_l = generate_45min_lesson_json(
-                    selected_grade, selected_subject, _lt, book_topics, ""
-                )
-            if _parsed_l:
-                st.session_state.lesson_slides_data = _parsed_l
-                st.session_state.lesson_slide_idx = 0
-                st.session_state.quick_slides_ready = True
-                st.toast(f"✅ Η Παρουσίαση 45' είναι έτοιμη σε {_dur_l:.1f}δλ.!", icon="🎬")
-            else:
-                st.error("⚠️ Δεν ήταν δυνατή η δημιουργία παρουσίασης. Δοκιμάστε ξανά.")
-        if st.session_state.get("quick_slides_ready") and st.session_state.get("lesson_slides_data"):
-            st.success("✅ Έτοιμη! Ανοίξτε την καρτέλα **🎬 Παρουσίαση 45'** ακριβώς από κάτω.")
+        st.caption("🔗 **Απευθείας σύνδεσμος για συναδέλφους:** προσθέστε `?mode=teacher` στο τέλος του link της εφαρμογής (ανοίγει κατευθείαν εδώ χωρίς PIN).")
 
-    with q_col3:
-        st.markdown("""
-        <div style="background:#ffffff; border:1.5px solid #f9a8d4; border-radius:14px; padding:12px 12px 8px 12px; min-height:112px;">
-            <div style="font-size:1.0rem; font-weight:800; color:#9d174d; margin-bottom:4px;">🎮 Παιχνίδι Πίνακα (5')</div>
-            <div style="font-size:0.83rem; color:#475569; line-height:1.4;">Παίξτε όλη η τάξη μαζί στον διαδραστικό πίνακα στα τελευταία 5' — <b>χωρίς tablets!</b></div>
-        </div>
-        """, unsafe_allow_html=True)
-        _board_game_map = {
-            "🔤 Κρεμάλα Γνώσεων": "hangman",
-            "🎡 Τροχός της Τύχης": "wheel",
-            "⚖️ Μύθος ή Αλήθεια;": "myth",
-            "📦 Άνοιξε το Κουτί": "open_box",
+    # ==========================================================
+    # ΡΥΘΜΙΣΗ ΠΑΙΧΝΙΔΙΩΝ ΓΙΑ TABLETS ΜΑΘΗΤΩΝ
+    # ==========================================================
+    if _t_menu == "🎮 Ρύθμιση Παιχνιδιών για Tablets Μαθητών":
+        duel_pol_labels = {
+            "study_goal": "🎯 Με στόχο μελέτης (3/3)",
+            "unlocked_all": "🔓 Ξεκλείδωτο για όλους τώρα",
+            "disabled": "🚫 Κλειστό",
         }
-        _sel_bg_lbl = st.selectbox(
-            "Παιχνίδι Πίνακα:",
-            list(_board_game_map.keys()),
-            label_visibility="collapsed",
-            key="quick_t_board_game_sel",
-        )
-        if st.button("▶️ Άνοιγμα στον Πίνακα!", type="primary", use_container_width=True, key="quick_t_board_game_btn"):
-            _gid = _board_game_map[_sel_bg_lbl]
-            st.session_state.board_game_mode = True
-            st.session_state.active_mode = "student"
-            st.session_state.duel_mode_active = True
-            st.session_state.active_game_id = _gid
-            if _gid == "hangman":
-                st.session_state.hangman_state = None
-            elif _gid in ("wheel", "open_box"):
-                st.session_state.ww_state = None
-            elif _gid == "myth":
-                st.session_state.myth_state = None
-            st.rerun()
-
-    st.caption("🔗 **Απευθείας σύνδεσμος για το Viber/email των συναδέλφων:** προσθέστε `?mode=teacher` στο τέλος του link της εφαρμογής (ανοίγει κατευθείαν εδώ).")
-    st.markdown("---")
-
-    # Συμπαγής ρύθμιση Παιχνιδιών & Κουίζ (πτυσσόμενη για να αναπνέουν οι 5 καρτέλες Καθηγητή)
-    duel_pol_labels = {
-        "study_goal": "🎯 Με στόχο μελέτης (3/3)",
-        "unlocked_all": "🔓 Ξεκλείδωτο για όλους τώρα",
-        "disabled": "🚫 Κλειστό",
-    }
-    cur_duel_pol = load_duel_policy()
-    with st.expander(f"🎮 Παιχνίδια & Κουίζ για Μαθητές — Τώρα: {duel_pol_labels.get(cur_duel_pol, '')}", expanded=False):
+        cur_duel_pol = load_duel_policy()
+        st.markdown(f"### 🎮 Παιχνίδια & Κουίζ στα Tablets Μαθητών — Τώρα: **{duel_pol_labels.get(cur_duel_pol, '')}**")
         chosen_pol = st.radio(
-            "Ρύθμιση Παιχνιδιών & Κουίζ:",
+            "Επιλέξτε πότε μπορούν οι μαθητές να ανοίγουν τα 10 παιχνίδια στα tablets τους:",
             options=list(duel_pol_labels.keys()),
             format_func=lambda k: duel_pol_labels[k],
             index=list(duel_pol_labels.keys()).index(cur_duel_pol),
             horizontal=True,
-            label_visibility="collapsed",
             key="teacher_duel_policy_radio",
         )
         if chosen_pol != cur_duel_pol:
@@ -4587,19 +4617,10 @@ if st.session_state.active_mode == "teacher":
             st.toast(f"✅ Ρύθμιση Παιχνιδιών & Κουίζ: {duel_pol_labels[chosen_pol]}")
             st.rerun()
 
-    tab_worksheets, tab_simplifier, tab_eval, tab_lesson, tab_misconceptions, tab_radar = st.tabs([
-        "📝 Φύλλα Εργασίας",
-        "✂️ Απλοποιητής",
-        "📊 Αποτίμηση",
-        "🎬 Παρουσίαση 45'",
-        "🗺️ Παρανοήσεις",
-        "📡 Ζωντανό Ραντάρ",
-    ])
-
     # ==========================================================
     # ΚΑΡΤΕΛΑ 1: ΦΥΛΛΑ ΕΡΓΑΣΙΑΣ & ΑΣΚΗΣΕΙΣ (+ ΕΞΑΓΩΓΗ WORD .DOCX)
     # ==========================================================
-    with tab_worksheets:
+    if _t_menu == "📝 Φύλλα Εργασίας & Κριτήρια (Word .docx)":
         c_g, c_s = st.columns([1, 2])
         with c_g:
             t_grade = st.selectbox(
@@ -4754,7 +4775,7 @@ if st.session_state.active_mode == "teacher":
     # ==========================================================
     # ΚΑΡΤΕΛΑ 2: ΑΠΛΟΠΟΙΗΤΗΣ ΚΕΙΜΕΝΟΥ (ΕΙΔΙΚΗ ΑΓΩΓΗ / ΠΑΡΑΛΛΗΛΗ)
     # ==========================================================
-    with tab_simplifier:
+    if _t_menu == "✂️ Απλοποιητής Κειμένου (Ειδική Αγωγή / ΕΑΕ)":
         st.markdown("""
         <div style="background: #f0f9ff; border: 1.5px solid #93c5fd; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; font-size: 0.88rem; color: #0c335e;">
             ✂️ <b>Απλοποιητής Σχολικού Κειμένου:</b> Κάντε επικόλληση οποιαδήποτε δύσκολη παράγραφο ή σελίδα βιβλίου. 
@@ -4846,7 +4867,7 @@ if st.session_state.active_mode == "teacher":
     # ==========================================================
     # ΚΑΡΤΕΛΑ 3: ΠΑΙΔΑΓΩΓΙΚΗ ΑΠΟΤΙΜΗΣΗ ΔΙΑΛΟΓΟΥ & ΣΩΚΡΑΤΙΚΗ ΠΟΙΟΤΗΤΑ
     # ==========================================================
-    with tab_eval:
+    if _t_menu == "📊 Αποτίμηση & Ρουμπρίκες Αξιολόγησης":
         chat_msgs = st.session_state.get("messages", [])
         student_msgs_count = len([m for m in chat_msgs if m.get("role") == "user"])
         audits = st.session_state.get("socratic_audits", [])
@@ -5028,7 +5049,7 @@ if st.session_state.active_mode == "teacher":
     # ==========================================================
     # ΚΑΡΤΕΛΑ 4: 45ΛΕΠΤΗ ΠΑΡΟΥΣΙΑΣΗ ΤΑΞΗΣ (ΔΙΑΦΑΝΕΙΕΣ, ΚΑΡΤΕΣ & ΔΙΑΓΡΑΜΜΑ)
     # ==========================================================
-    with tab_lesson:
+    if _t_menu == "🎬 45λεπτη Παρουσίαση Διαδραστικού Πίνακα":
         st.markdown("""
         <div style="background: #f0f9ff; border: 1.5px solid #93c5fd; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; font-size: 0.88rem; color: #0c335e;">
             🎬 <b>45λεπτη Διαδραστική Παρουσίαση Τάξης:</b> Ο Σωκράτης στήνει 5 έτοιμες διαφάνειες για τον διαδραστικό πίνακα 
@@ -5242,7 +5263,7 @@ if st.session_state.active_mode == "teacher":
     # ==========================================================
     # ΚΑΡΤΕΛΑ 5: ΧΑΡΤΗΣ ΠΑΡΑΝΟΗΣΕΩΝ ΜΑΘΗΤΩΝ (100% ΑΟΡΑΤΟΣ ΣΤΟΝ ΜΑΘΗΤΗ)
     # ==========================================================
-    with tab_misconceptions:
+    if _t_menu == "🗺️ Χάρτης Παρανοήσεων Τάξης":
         all_misc_records = load_misconceptions_log()
         st.markdown(f"""
         <div style="background: #f0f9ff; border: 1.5px solid #93c5fd; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; color: #0c335e;">
@@ -5425,7 +5446,7 @@ if st.session_state.active_mode == "teacher":
     # ==========================================================
     # ΚΑΡΤΕΛΑ 6: 📡 ΖΩΝΤΑΝΟ ΡΑΝΤΑΡ ΤΑΞΗΣ & 🏆 ΟΜΑΔΙΚΟΣ ΣΤΟΧΟΣ 45'
     # ==========================================================
-    with tab_radar:
+    if _t_menu == "📡 Ζωντανό Ραντάρ Τάξης & Ομαδικός Στόχος 45'":
         col_r_h, col_r_ref = st.columns([3, 1])
         with col_r_h:
             st.markdown("### 📡 Ζωντανό Ραντάρ Τάξης *(100% Ανώνυμο — GDPR)*")
