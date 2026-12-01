@@ -4448,10 +4448,18 @@ if st.session_state.active_mode == "teacher":
                     st.rerun()
                 else:
                     st.error("❌ Λανθασμένος κωδικός πρόσβασης. Προσπαθήστε ξανά.")
+            if st.button("⬅️ Πίσω", use_container_width=True, key="teacher_gate_back_btn"):
+                st.session_state.active_mode = "student"
+                try:
+                    if "mode" in st.query_params:
+                        del st.query_params["mode"]
+                except Exception:
+                    pass
+                st.rerun()
         st.stop()
 
     # --- ΕΦΟΣΟΝ ΕΧΕΙ ΞΕΚΛΕΙΔΩΘΕΙ (ΕΚΠΑΙΔΕΥΤΙΚΟ WORKSPACE ΜΕ 3 ΚΑΡΤΕΛΕΣ) ---
-    col_th1, col_th2 = st.columns([3, 1])
+    col_th1, col_th_back, col_th2 = st.columns([2.6, 0.85, 1.15])
     with col_th1:
         st.markdown("""
         <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.4rem;">
@@ -4459,6 +4467,15 @@ if st.session_state.active_mode == "teacher":
             <span style="color: #0f3460; font-size: 1.15rem; font-weight: 700;">Φύλλα Εργασίας, Απλοποιητής & Αποτίμηση</span>
         </div>
         """, unsafe_allow_html=True)
+    with col_th_back:
+        if st.button("⬅️ Πίσω", use_container_width=True, key="teacher_back_to_student_btn"):
+            st.session_state.active_mode = "student"
+            try:
+                if "mode" in st.query_params:
+                    del st.query_params["mode"]
+            except Exception:
+                pass
+            st.rerun()
     with col_th2:
         if st.button("🔒 Κλείδωμα για Μαθητές", use_container_width=True):
             st.session_state.teacher_unlocked = False
@@ -5565,7 +5582,7 @@ if st.session_state.active_mode == "student" and st.session_state.get("duel_mode
                 unsafe_allow_html=True,
             )
         with _bg_c2:
-            if st.button("↩️ Γραφείο Καθηγητή", use_container_width=True, key="btn_return_teacher_from_board"):
+            if st.button("⬅️ Πίσω", use_container_width=True, key="btn_return_teacher_from_board"):
                 st.session_state.board_game_mode = False
                 st.session_state.duel_mode_active = False
                 st.session_state.active_game_id = None
