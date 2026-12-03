@@ -15,6 +15,7 @@ from gemini_resilience import call_gemini_with_retry, send_chat_stream_with_retr
 from interactive_labs import INTERACTIVE_LABS, get_lab_html
 from session_store import save_session, load_session, delete_session, cleanup_old_sessions
 from ui_theme import apply_wake_lock_and_keepalive, render_recovery_banner
+from avatar_engine import render_sidebar_avatar, get_portrait_path, greek_word_boundaries_to_visemes
 
 def render_html_iframe(html_str: str, height: int = 0, width=None, scrolling: bool = False):
     """Ασφαλής εμφάνιση HTML/JS συμβατή με όλες τις εκδόσεις Streamlit (st.iframe με αυτόματο fallback)."""
@@ -73,7 +74,10 @@ TEACHER_UNLOCK_PIN = _load_secret_pin("TEACHER_UNLOCK_PIN")
 TEACHER_PORTAL_PIN = _load_secret_pin("TEACHER_PORTAL_PIN")
 CAMERA_UNLOCK_PIN = _load_secret_pin("CAMERA_UNLOCK_PIN")
 
-if os.path.exists(AVATAR_PATH_PNG):
+_PHOTO_AVATAR_PATH = get_portrait_path()
+if _PHOTO_AVATAR_PATH and os.path.exists(_PHOTO_AVATAR_PATH):
+    avatar_image = _PHOTO_AVATAR_PATH
+elif os.path.exists(AVATAR_PATH_PNG):
     avatar_image = AVATAR_PATH_PNG
 elif os.path.exists(AVATAR_PATH_JPG):
     avatar_image = AVATAR_PATH_JPG
@@ -982,27 +986,48 @@ st.markdown("""
     [data-testid="stTabs"] button[role="tab"][aria-selected="true"] p {
         color: #ffffff !important;
     }
-    [data-testid="stTabs"] .stButton > button[kind="primary"],
-    [data-testid="stTabs"] .stButton > button[data-testid="stBaseButton-primary"],
-    [data-testid="stTabs"] [data-testid="stDownloadButton"] > button[kind="primary"],
-    [data-testid="stTabs"] [data-testid="stDownloadButton"] > button[data-testid="stBaseButton-primary"] {
-        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 52%, #1d4ed8 100%) !important;
+
+    /* 5b. Καθολικό 3D γυαλιστερό στυλ (με :where ώστε να ΜΗΝ καλύπτει ποτέ τα ειδικά χρωματιστά κουμπιά) */
+    :where(.stButton > button, [data-testid="stDownloadButton"] > button, [data-testid="stFormSubmitButton"] > button) {
+        border-radius: 13px !important;
+        transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease !important;
+    }
+    :where(
+        .stButton > button[kind="primary"],
+        .stButton > button[data-testid="stBaseButton-primary"],
+        [data-testid="stDownloadButton"] > button[kind="primary"],
+        [data-testid="stDownloadButton"] > button[data-testid="stBaseButton-primary"],
+        [data-testid="stFormSubmitButton"] > button[kind="primary"],
+        [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-primary"]
+    ) {
+        background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 44%, #2563eb 52%, #1d4ed8 100%) !important;
         border: 1.5px solid #1e40af !important;
         color: #ffffff !important;
-        border-radius: 12px !important;
         font-weight: 800 !important;
-        box-shadow: inset 0 2px 1px rgba(255,255,255,0.40), 0 4px 0 #1e3a8a, 0 7px 14px rgba(29, 78, 216, 0.26) !important;
+        text-shadow: 0 1px 1px rgba(15, 23, 42, 0.25) !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.58), inset 0 -2px 4px rgba(15,23,42,0.22), 0 4px 0 #1e3a8a, 0 8px 16px rgba(29, 78, 216, 0.28) !important;
     }
-    [data-testid="stTabs"] .stButton > button[kind="secondary"],
-    [data-testid="stTabs"] .stButton > button[data-testid="stBaseButton-secondary"],
-    [data-testid="stTabs"] [data-testid="stDownloadButton"] > button[kind="secondary"],
-    [data-testid="stTabs"] [data-testid="stDownloadButton"] > button[data-testid="stBaseButton-secondary"] {
-        background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 55%, #cbd5e1 100%) !important;
-        border: 1.5px solid #64748b !important;
+    :where(
+        .stButton > button[kind="secondary"],
+        .stButton > button[data-testid="stBaseButton-secondary"],
+        [data-testid="stDownloadButton"] > button[kind="secondary"],
+        [data-testid="stDownloadButton"] > button[data-testid="stBaseButton-secondary"],
+        [data-testid="stFormSubmitButton"] > button[kind="secondary"],
+        [data-testid="stFormSubmitButton"] > button[data-testid="stBaseButton-secondary"]
+    ) {
+        background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 46%, #e2e8f0 54%, #cbd5e1 100%) !important;
+        border: 1.5px solid #94a3b8 !important;
         color: #0f172a !important;
-        border-radius: 12px !important;
         font-weight: 700 !important;
-        box-shadow: inset 0 2px 1px rgba(255,255,255,0.92), 0 3px 0 #475569, 0 6px 12px rgba(51, 65, 85, 0.16) !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.96), inset 0 -2px 4px rgba(51,65,85,0.12), 0 4px 0 #64748b, 0 7px 14px rgba(51, 65, 85, 0.16) !important;
+    }
+    :where(.stButton > button:hover, [data-testid="stDownloadButton"] > button:hover, [data-testid="stFormSubmitButton"] > button:hover) {
+        transform: translateY(-2px) !important;
+        filter: brightness(1.04) !important;
+    }
+    :where(.stButton > button:active, [data-testid="stDownloadButton"] > button:active, [data-testid="stFormSubmitButton"] > button:active) {
+        transform: translateY(2px) !important;
+        box-shadow: inset 0 2px 4px rgba(15,23,42,0.18), 0 1px 0 rgba(15,23,42,0.28) !important;
     }
 
     /* 5c. 5 γυαλιστερά 3D κουμπιά βοήθειας με έντονη σκίαση & υαλοειδή λάμψη */
@@ -1057,17 +1082,106 @@ st.markdown("""
         box-shadow: inset 0 2px 4px rgba(15,23,42,0.16), 0 1px 0 rgba(15,23,42,0.22) !important;
     }
 
-    /* 5d. Μικρό τετράγωνο κουμπί ηχείου & μικρό κουμπί κάμερας στην άκρη */
+    /* 5c-bis. 6 χρωματιστά 3D γυαλιστερά κουμπιά Γραφείου Καθηγητή */
+    .st-key-t_tile_worksheets button {
+        background: linear-gradient(180deg, #eff6ff 0%, #bfdbfe 46%, #93c5fd 100%) !important;
+        border: 1.5px solid #2563eb !important; color: #1e3a8a !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.95), inset 0 -2px 4px rgba(37,99,235,0.18), 0 4px 0 #1d4ed8, 0 8px 16px rgba(37,99,235,0.22) !important;
+    }
+    .st-key-t_tile_worksheets button[kind="primary"],
+    .st-key-t_tile_worksheets button[data-testid="stBaseButton-primary"] {
+        background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 44%, #2563eb 54%, #1d4ed8 100%) !important;
+        border: 1.5px solid #1e40af !important; color: #ffffff !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.6), 0 0 0 3px rgba(59,130,246,0.3), 0 4px 0 #1e3a8a, 0 8px 18px rgba(29,78,216,0.35) !important;
+    }
+
+    .st-key-t_tile_lesson button {
+        background: linear-gradient(180deg, #f5f3ff 0%, #ddd6fe 46%, #c4b5fd 100%) !important;
+        border: 1.5px solid #7c3aed !important; color: #4c1d95 !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.95), inset 0 -2px 4px rgba(124,58,237,0.18), 0 4px 0 #6d28d9, 0 8px 16px rgba(124,58,237,0.22) !important;
+    }
+    .st-key-t_tile_lesson button[kind="primary"],
+    .st-key-t_tile_lesson button[data-testid="stBaseButton-primary"] {
+        background: linear-gradient(180deg, #a78bfa 0%, #8b5cf6 44%, #7c3aed 54%, #6d28d9 100%) !important;
+        border: 1.5px solid #5b21b6 !important; color: #ffffff !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.6), 0 0 0 3px rgba(139,92,246,0.32), 0 4px 0 #4c1d95, 0 8px 18px rgba(109,40,217,0.35) !important;
+    }
+
+    .st-key-t_tile_games button {
+        background: linear-gradient(180deg, #fffbeb 0%, #fde68a 46%, #fcd34d 100%) !important;
+        border: 1.5px solid #d97706 !important; color: #78350f !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.95), inset 0 -2px 4px rgba(217,119,6,0.18), 0 4px 0 #b45309, 0 8px 16px rgba(217,119,6,0.22) !important;
+    }
+    .st-key-t_tile_games button[kind="primary"],
+    .st-key-t_tile_games button[data-testid="stBaseButton-primary"] {
+        background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 44%, #d97706 54%, #b45309 100%) !important;
+        border: 1.5px solid #92400e !important; color: #ffffff !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.6), 0 0 0 3px rgba(245,158,11,0.35), 0 4px 0 #78350f, 0 8px 18px rgba(180,83,9,0.35) !important;
+    }
+
+    .st-key-t_tile_simplifier button {
+        background: linear-gradient(180deg, #ecfdf5 0%, #a7f3d0 46%, #6ee7b7 100%) !important;
+        border: 1.5px solid #059669 !important; color: #064e3b !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.95), inset 0 -2px 4px rgba(5,150,105,0.18), 0 4px 0 #047857, 0 8px 16px rgba(5,150,105,0.22) !important;
+    }
+    .st-key-t_tile_simplifier button[kind="primary"],
+    .st-key-t_tile_simplifier button[data-testid="stBaseButton-primary"] {
+        background: linear-gradient(180deg, #34d399 0%, #10b981 44%, #059669 54%, #047857 100%) !important;
+        border: 1.5px solid #065f46 !important; color: #ffffff !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.6), 0 0 0 3px rgba(16,185,129,0.32), 0 4px 0 #064e3b, 0 8px 18px rgba(4,120,87,0.35) !important;
+    }
+
+    .st-key-t_tile_eval button {
+        background: linear-gradient(180deg, #ecfeff 0%, #a5f3fc 46%, #67e8f9 100%) !important;
+        border: 1.5px solid #0891b2 !important; color: #164e63 !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.95), inset 0 -2px 4px rgba(8,145,178,0.18), 0 4px 0 #0e7490, 0 8px 16px rgba(8,145,178,0.22) !important;
+    }
+    .st-key-t_tile_eval button[kind="primary"],
+    .st-key-t_tile_eval button[data-testid="stBaseButton-primary"] {
+        background: linear-gradient(180deg, #22d3ee 0%, #06b6d4 44%, #0891b2 54%, #0e7490 100%) !important;
+        border: 1.5px solid #155e75 !important; color: #ffffff !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.6), 0 0 0 3px rgba(6,182,212,0.32), 0 4px 0 #164e63, 0 8px 18px rgba(14,116,144,0.35) !important;
+    }
+
+    .st-key-t_tile_classroom button {
+        background: linear-gradient(180deg, #fff1f2 0%, #fecdd3 46%, #fda4af 100%) !important;
+        border: 1.5px solid #e11d48 !important; color: #881337 !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.95), inset 0 -2px 4px rgba(225,29,72,0.18), 0 4px 0 #be123c, 0 8px 16px rgba(225,29,72,0.22) !important;
+    }
+    .st-key-t_tile_classroom button[kind="primary"],
+    .st-key-t_tile_classroom button[data-testid="stBaseButton-primary"] {
+        background: linear-gradient(180deg, #fb7185 0%, #f43f5e 44%, #e11d48 54%, #be123c 100%) !important;
+        border: 1.5px solid #9f1239 !important; color: #ffffff !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.6), 0 0 0 3px rgba(244,63,94,0.32), 0 4px 0 #881337, 0 8px 18px rgba(190,18,60,0.35) !important;
+    }
+
+    /* 5d. Κομψό, συμμαζεμένο κουμπί ηχείου στα μηνύματα του Σωκράτη */
+    [class*="st-key-socrates_voice_btn_"] {
+        margin-top: -4px !important;
+        margin-bottom: -4px !important;
+    }
     [class*="st-key-socrates_voice_btn_"] button {
-        width: 38px !important;
-        min-width: 38px !important;
-        height: 36px !important;
-        min-height: 36px !important;
+        width: 30px !important;
+        min-width: 30px !important;
+        max-width: 30px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        max-height: 28px !important;
         padding: 0 !important;
-        border-radius: 10px !important;
+        border-radius: 8px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        line-height: 1 !important;
         background: linear-gradient(180deg, #f0f9ff 0%, #bae6fd 100%) !important;
         border: 1.5px solid #38bdf8 !important;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 3px 0 #0284c7, 0 5px 10px rgba(2,132,199,0.2) !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 0 #0284c7 !important;
+    }
+    [class*="st-key-socrates_voice_btn_"] button p {
+        font-size: 0.86rem !important;
+        line-height: 1 !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }
     .st-key-btn_new_student_session button {
         border-radius: 14px !important;
@@ -1086,10 +1200,34 @@ st.markdown("""
         transform: translateY(2px) !important;
         box-shadow: inset 0 2px 4px rgba(15,23,42,0.16), 0 1px 0 rgba(15,23,42,0.22) !important;
     }
+    .st-key-btn_open_mic_dialog button {
+        border-radius: 14px !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: linear-gradient(180deg, #fff1f2 0%, #fecdd3 48%, #fda4af 100%) !important;
+        border: 1.5px solid #e11d48 !important;
+        color: #881337 !important;
+        box-shadow: inset 0 2px 1px rgba(255,255,255,0.94), inset 0 -2px 4px rgba(225,29,72,0.18), 0 4px 0 #be123c, 0 8px 16px rgba(225,29,72,0.22) !important;
+    }
+    .st-key-btn_open_mic_dialog button p,
+    .st-key-btn_open_cam_dialog button p,
+    .st-key-btn_new_student_session button p {
+        margin: 0 !important;
+        padding: 0 !important;
+        line-height: 1 !important;
+        overflow: visible !important;
+    }
+    .st-key-btn_open_mic_dialog button:hover { transform: translateY(-2px) !important; filter: brightness(1.04) !important; }
+    .st-key-btn_open_mic_dialog button:active { transform: translateY(2px) !important; }
+
     .st-key-btn_open_cam_dialog button {
         border-radius: 14px !important;
-        padding-left: 0.25rem !important;
-        padding-right: 0.25rem !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
         background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 50%, #cbd5e1 100%) !important;
         border: 1.5px solid #64748b !important;
         color: #0f172a !important;
@@ -2091,30 +2229,37 @@ def flush_pending_game_sound():
     )
 
 def render_effort_score_banner():
-    """Εμφανίζει ένα μικρό απαλό πράσινο τετράγωνο πάνω δεξιά μόνο με το '0/100' της συνεδρίας."""
+    """Εμφανίζει ένα λεπτό, κομψό 3D πράσινο badge '0/100' μόνο στη βασική συνομιλία Μαθητή (ποτέ πάνω σε κουμπιά 'Πίσω')."""
+    if (
+        st.session_state.get("active_mode") != "student"
+        or st.session_state.get("duel_mode_active", False)
+        or st.session_state.get("board_game_mode", False)
+    ):
+        return
     score = max(0, min(100, int(st.session_state.get("effort_score", 0))))
     st.markdown(f"""
     <div title="Συνολική επίδοση προσπάθειας συνεδρίας (μηδενίζει με το κλείσιμο)" style="
         position: fixed;
-        top: 14px;
-        right: 28px;
+        top: 10px;
+        right: 20px;
         z-index: 99990;
-        width: 72px;
-        height: 58px;
-        background-color: #dcfce7;
-        border: 2px solid #4ade80;
-        border-radius: 14px;
-        display: flex;
+        height: 32px;
+        padding: 0 13px;
+        background: linear-gradient(180deg, #ecfdf5 0%, #bbf7d0 55%, #86efac 100%);
+        border: 1.5px solid #22c55e;
+        border-radius: 999px;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
         color: #14532d;
-        font-size: 1.0rem;
-        font-weight: 900;
-        letter-spacing: -0.3px;
-        box-shadow: 0 4px 12px rgba(22, 101, 52, 0.16);
+        font-size: 0.86rem;
+        font-weight: 800;
+        letter-spacing: -0.2px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 3px 0 #16a34a, 0 5px 12px rgba(22, 101, 52, 0.18);
         user-select: none;
+        pointer-events: none;
     ">
-        {score}/100
+        ⭐ {score}/100
     </div>
     """, unsafe_allow_html=True)
 
@@ -3262,27 +3407,41 @@ def _clean_text_for_speech(text: str, lang_code: str = "el-GR") -> str:
     cleaned = re.sub(r'\s+', ' ', cleaned).strip()
     return cleaned
 
-async def _edge_tts_fetch(clean_text: str, voice: str = "el-GR-NestorasNeural", rate: str = "-18%", pitch: str = "-14Hz") -> bytes:
+async def _edge_tts_fetch_with_visemes(clean_text: str, voice: str = "el-GR-NestorasNeural", rate: str = "-18%", pitch: str = "-14Hz"):
     import edge_tts
     communicate = edge_tts.Communicate(
         clean_text,
         voice=voice,
         rate=rate,
         pitch=pitch,
+        boundary="WordBoundary",
     )
     buf = bytearray()
+    word_boundaries = []
     async for chunk in communicate.stream():
-        if chunk.get("type") == "audio":
+        ctype = chunk.get("type")
+        if ctype == "audio":
             buf.extend(chunk["data"])
-    return bytes(buf)
+        elif ctype == "WordBoundary":
+            word_boundaries.append({
+                "offset_ms": int(chunk.get("offset", 0) // 10000),
+                "duration_ms": int(chunk.get("duration", 0) // 10000),
+                "text": str(chunk.get("text", "")),
+            })
+    visemes = greek_word_boundaries_to_visemes(word_boundaries)
+    return bytes(buf), visemes
+
+async def _edge_tts_fetch(clean_text: str, voice: str = "el-GR-NestorasNeural", rate: str = "-18%", pitch: str = "-14Hz") -> bytes:
+    audio_bytes, _ = await _edge_tts_fetch_with_visemes(clean_text, voice=voice, rate=rate, pitch=pitch)
+    return audio_bytes
 
 @st.cache_data(show_spinner=False, ttl=3600)
-def generate_socrates_audio_bytes(text_content: str, subject_label: str = ""):
-    """Παράγει φυσικό ήχο MP3 στη μνήμη (χωρίς αποθήκευση στον δίσκο). Επιστρέφει None αν αποτύχει."""
+def generate_socrates_audio_and_visemes(text_content: str, subject_label: str = ""):
+    """Παράγει φυσικό ήχο MP3 + ακριβή ελληνικά visemes (WordBoundary) στη μνήμη."""
     voice, lang_code, rate, pitch = _get_tts_voice_for_subject(subject_label)
     clean = _clean_text_for_speech(text_content, lang_code=lang_code)
     if not clean:
-        return None
+        return None, []
     try:
         try:
             loop = asyncio.get_running_loop()
@@ -3290,38 +3449,69 @@ def generate_socrates_audio_bytes(text_content: str, subject_label: str = ""):
             loop = None
         if loop and loop.is_running():
             with ThreadPoolExecutor(max_workers=1) as pool:
-                audio = pool.submit(asyncio.run, _edge_tts_fetch(clean, voice, rate, pitch)).result(timeout=12)
+                audio, visemes = pool.submit(asyncio.run, _edge_tts_fetch_with_visemes(clean, voice, rate, pitch)).result(timeout=14)
         else:
-            audio = asyncio.run(_edge_tts_fetch(clean, voice, rate, pitch))
-        return audio if audio and len(audio) > 500 else None
+            audio, visemes = asyncio.run(_edge_tts_fetch_with_visemes(clean, voice, rate, pitch))
+        if audio and len(audio) > 500:
+            return audio, visemes
+        return None, []
     except Exception:
-        return None
+        return None, []
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def generate_socrates_audio_bytes(text_content: str, subject_label: str = ""):
+    """Παράγει φυσικό ήχο MP3 στη μνήμη (χωρίς αποθήκευση στον δίσκο). Επιστρέφει None αν αποτύχει."""
+    audio, _ = generate_socrates_audio_and_visemes(text_content, subject_label=subject_label)
+    return audio
+
+def _notify_avatar_js_helper() -> str:
+    """Κοινός JS helper για ακαριαίο συγχρονισμό ήχου + visemes με το Sidebar 3D Avatar."""
+    return """
+    const __socBC = (typeof BroadcastChannel !== "undefined")
+        ? new BroadcastChannel("socrates_avatar_sync")
+        : null;
+    function notifySocratesAvatar(state, payload) {
+        try {
+            if (__socBC) {
+                __socBC.postMessage({ type: "socrates_avatar_state", state: state, payload: payload });
+            }
+        } catch (e) {}
+        try {
+            if (window.parent && typeof window.parent.__socratesSetAvatarState === "function") {
+                window.parent.__socratesSetAvatarState(state, payload);
+            }
+        } catch (e) {}
+    }
+    """
 
 def _render_browser_fallback_tts(text_content: str, auto_play: bool = False):
     """Εφεδρικό δίχτυ: βαθιά & αργή φωνή του περιηγητή αν η online φωνή δεν απαντήσει."""
     clean_text = _clean_text_for_speech(text_content).replace('\\', '\\\\').replace('"', '\\"').replace("'", "\\'")
+    talk_state = "talk_question" if (";" in text_content or "?" in text_content) else "talk_explain"
     auto_js = "setTimeout(toggleSpeech, 150);" if auto_play else ""
     html_code = f"""
-    <style>html, body {{ margin: 0; padding: 3px 4px 10px 2px; overflow: visible; background: transparent; }}</style>
+    <style>html, body {{ margin: 0; padding: 2px 2px 4px 2px; overflow: visible; background: transparent; }}</style>
     <div>
         <button id="tts_btn" title="Άκουσε τον Σωκράτη" onclick="toggleSpeech()" style="
             background: linear-gradient(180deg, #f0f9ff 0%, #bae6fd 100%);
             color: #082f56;
             border: 1.5px solid #38bdf8;
-            border-radius: 10px;
-            width: 38px;
-            height: 36px;
+            border-radius: 8px;
+            width: 30px;
+            height: 28px;
             box-sizing: border-box;
-            font-size: 1rem;
+            font-size: 0.85rem;
+            line-height: 1;
             font-weight: 700;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 3px 0 #0284c7;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 0 #0284c7;
         ">🔊</button>
     </div>
     <script>
+    {_notify_avatar_js_helper()}
     let isSpeaking = false;
     function pickDeepGreekVoice() {{
         const voices = window.speechSynthesis.getVoices() || [];
@@ -3336,6 +3526,7 @@ def _render_browser_fallback_tts(text_content: str, auto_play: bool = False):
             window.speechSynthesis.cancel();
             isSpeaking = false;
             btn.innerHTML = '🔊';
+            notifySocratesAvatar('idle');
             return;
         }}
         window.speechSynthesis.cancel();
@@ -3345,15 +3536,15 @@ def _render_browser_fallback_tts(text_content: str, auto_play: bool = False):
         utter.lang = 'el-GR';
         utter.rate = 0.76;
         utter.pitch = 0.68;
-        utter.onstart = function() {{ isSpeaking = true; btn.innerHTML = '⏹️'; }};
-        utter.onend = function() {{ isSpeaking = false; btn.innerHTML = '🔊'; }};
-        utter.onerror = function() {{ isSpeaking = false; btn.innerHTML = '🔊'; }};
+        utter.onstart = function() {{ isSpeaking = true; btn.innerHTML = '⏹️'; notifySocratesAvatar('{talk_state}'); }};
+        utter.onend = function() {{ isSpeaking = false; btn.innerHTML = '🔊'; notifySocratesAvatar('idle'); }};
+        utter.onerror = function() {{ isSpeaking = false; btn.innerHTML = '🔊'; notifySocratesAvatar('idle'); }};
         window.speechSynthesis.speak(utter);
     }}
     {auto_js}
     </script>
     """
-    render_html_iframe(html_code, height=56)
+    components.html(html_code, height=36, scrolling=False)
 
 def render_tts_widget(text_content: str, msg_idx: int = 0):
     btn_key = f"socrates_voice_btn_{msg_idx}"
@@ -3367,13 +3558,15 @@ def render_tts_widget(text_content: str, msg_idx: int = 0):
 
     with st.spinner("🎙️..."):
         cur_subj_tts = st.session_state.get("side_subject_select", "")
-        audio_bytes = generate_socrates_audio_bytes(text_content, subject_label=cur_subj_tts)
+        audio_bytes, visemes_timeline = generate_socrates_audio_and_visemes(text_content, subject_label=cur_subj_tts)
 
     if audio_bytes:
         b64_audio = base64.b64encode(audio_bytes).decode("utf-8")
-        render_html_iframe(
+        visemes_json = json.dumps(visemes_timeline, ensure_ascii=False)
+        talk_state = "talk_question" if (";" in text_content or "?" in text_content) else "talk_explain"
+        components.html(
             f"""
-            <style>html, body {{ margin: 0; padding: 3px 4px 10px 2px; overflow: visible; background: transparent; }}</style>
+            <style>html, body {{ margin: 0; padding: 2px 2px 4px 2px; overflow: visible; background: transparent; }}</style>
             <div>
                 <audio id="soc_audio_{msg_idx}" style="display: none;">
                     <source src="data:audio/mpeg;base64,{b64_audio}" type="audio/mpeg">
@@ -3382,41 +3575,104 @@ def render_tts_widget(text_content: str, msg_idx: int = 0):
                     background: linear-gradient(180deg, #f0f9ff 0%, #bae6fd 100%);
                     color: #082f56;
                     border: 1.5px solid #38bdf8;
-                    border-radius: 10px;
-                    width: 38px;
-                    height: 36px;
+                    border-radius: 8px;
+                    width: 30px;
+                    height: 28px;
                     box-sizing: border-box;
-                    font-size: 1rem;
+                    font-size: 0.85rem;
+                    line-height: 1;
                     font-weight: 700;
                     cursor: pointer;
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 3px 0 #0284c7;
+                    box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 0 #0284c7;
                 ">⏸️</button>
             </div>
             <script>
             (function() {{
+                {_notify_avatar_js_helper()}
                 const audio = document.getElementById("soc_audio_{msg_idx}");
                 const btn = document.getElementById("soc_btn_{msg_idx}");
+                const TALK_STATE = "{talk_state}";
+                const VISEMES = {visemes_json};
+                let audioCtx = null;
+                let analyser = null;
+                let dataArr = null;
+                let meterRaf = null;
+
+                function startMeter() {{
+                    try {{
+                        if (!audioCtx) {{
+                            const AC = window.AudioContext || window.webkitAudioContext;
+                            if (AC) {{
+                                audioCtx = new AC();
+                                const src = audioCtx.createMediaElementSource(audio);
+                                analyser = audioCtx.createAnalyser();
+                                analyser.fftSize = 256;
+                                src.connect(analyser);
+                                analyser.connect(audioCtx.destination);
+                                dataArr = new Uint8Array(analyser.frequencyBinCount);
+                            }}
+                        }}
+                        if (audioCtx && audioCtx.state === "suspended") {{
+                            audioCtx.resume().catch(() => {{}});
+                        }}
+                    }} catch (e) {{}}
+
+                    // Αποστολή του ακριβούς πίνακα ελληνικών visemes μία φορά στην έναρξη
+                    notifySocratesAvatar(TALK_STATE, {{ visemes: VISEMES, timeMs: audio.currentTime * 1000, level: 0.3 }});
+
+                    function tick() {{
+                        if (audio.paused || audio.ended) return;
+                        let level = 0.5;
+                        if (analyser && dataArr) {{
+                            analyser.getByteTimeDomainData(dataArr);
+                            let sum = 0;
+                            for (let i = 0; i < dataArr.length; i++) {{
+                                const v = (dataArr[i] - 128) / 128;
+                                sum += v * v;
+                            }}
+                            const rms = Math.sqrt(sum / dataArr.length);
+                            level = Math.min(1, rms * 3.8);
+                        }}
+                        notifySocratesAvatar(TALK_STATE, {{ timeMs: audio.currentTime * 1000, level: level }});
+                        meterRaf = requestAnimationFrame(tick);
+                    }}
+                    if (meterRaf) cancelAnimationFrame(meterRaf);
+                    meterRaf = requestAnimationFrame(tick);
+                }}
+
+                function stopMeter() {{
+                    if (meterRaf) {{
+                        cancelAnimationFrame(meterRaf);
+                        meterRaf = null;
+                    }}
+                    notifySocratesAvatar("idle");
+                }}
+
                 window.toggleSocAudio_{msg_idx} = function() {{
                     if (audio.paused) {{
-                        audio.play().then(() => {{ btn.innerHTML = "⏸️"; }}).catch(() => {{}});
+                        audio.play().then(() => {{ btn.innerHTML = "⏸️"; startMeter(); }}).catch(() => {{}});
                     }} else {{
                         audio.pause();
                         btn.innerHTML = "▶️";
+                        stopMeter();
                     }}
                 }};
-                audio.onended = function() {{ btn.innerHTML = "🔊"; }};
+                audio.onplay = function() {{ btn.innerHTML = "⏸️"; startMeter(); }};
+                audio.onpause = function() {{ if (!audio.ended) {{ btn.innerHTML = "▶️"; stopMeter(); }} }};
+                audio.onended = function() {{ btn.innerHTML = "🔊"; stopMeter(); }};
                 audio.play().then(() => {{
                     btn.innerHTML = "⏸️";
+                    startMeter();
                 }}).catch(() => {{
                     btn.innerHTML = "▶️";
                 }});
             }})();
             </script>
             """,
-            height=56,
+            height=36,
         )
     else:
         _render_browser_fallback_tts(text_content, auto_play=True)
@@ -3518,25 +3774,13 @@ def show_interactive_labs_dialog():
         render_html_iframe(get_lab_html("pythagoras_lab"), height=340, scrolling=False)
 
 with st.sidebar:
-    # Κομψή κάρτα κορυφής με το εικονίδιο του Σωκράτη
-    if AVATAR_DATA_URI:
-        avatar_img_tag = f'<img src="{AVATAR_DATA_URI}" alt="Σωκράτης" style="width: 50px; height: 50px; min-width: 50px; border-radius: 50%; object-fit: cover; border: 2px solid #2563eb; box-shadow: 0 2px 6px rgba(12, 51, 94, 0.16); display: block;" />'
-    else:
-        avatar_img_tag = '<div style="font-size: 2.1rem; line-height: 1;">🧔</div>'
-
-    lock_tag = '<div style="background-color: #fee2e2; border: 1.5px solid #ef4444; border-radius: 6px; padding: 1px 6px; text-align: center; margin-top: 2px;"><span style="font-size: 0.7rem; font-weight: 800; color: #dc2626;">🚨 Κλειδωμένο</span></div>' if st.session_state.is_locked else ''
-
-    header_html = (
-        f'<div style="background: linear-gradient(180deg, #ffffff 0%, #eff6ff 55%, #dbeafe 100%); border: 1.5px solid #3b82f6; border-radius: 15px; padding: 8px 10px; display: flex; align-items: center; gap: 10px; margin-top: 0; margin-bottom: 8px; box-shadow: inset 0 2px 1px rgba(255,255,255,0.96), inset 0 -2px 4px rgba(59,130,246,0.14), 0 4px 0 #2563eb, 0 8px 16px rgba(37, 99, 235, 0.22);">'
-        f'{avatar_img_tag}'
-        f'<div style="display: flex; flex-direction: column; justify-content: center; overflow: visible;">'
-        f'<div style="font-size: 1.16rem; font-weight: 800; color: #072b52; line-height: 1.15; letter-spacing: -0.2px;">Σωκράτης</div>'
-        f'<div style="font-size: 0.78rem; font-weight: 700; color: #1d4ed8; line-height: 1.2; margin-top: 2px;">AI Tutor Γυμνασίου</div>'
-        f'{lock_tag}'
-        f'</div>'
-        f'</div>'
+    # Ζωντανό Φωτορεαλιστικό Άβαταρ του Σωκράτη (Video Loops + Live Voice Sync)
+    render_sidebar_avatar(
+        render_html_iframe,
+        is_locked=st.session_state.is_locked,
+        initial_state="idle",
+        fallback_avatar_uri=AVATAR_DATA_URI or "",
     )
-    st.markdown(header_html, unsafe_allow_html=True)
 
     # 2 καθαρά κουμπιά λειτουργίας δίπλα-δίπλα (1 γραμμή)
     col_m1, col_m2 = st.columns(2)
@@ -3561,13 +3805,8 @@ with st.sidebar:
                 st.session_state.active_mode = "teacher"
                 st.rerun()
 
-    status_badges = []
-    if st.session_state.active_mode == "teacher":
-        status_badges.append("🟢 Καθηγητής")
     if st.session_state.camera_unlocked:
-        status_badges.append("📷 Κάμερα ανοιχτή")
-    if status_badges:
-        st.caption(" • ".join(status_badges))
+        st.caption("📷 Κάμερα ανοιχτή")
 
     st.markdown('<div style="border-top: 1px solid #8bbfe6; margin: 4px 0 4px 0;"></div>', unsafe_allow_html=True)
 
@@ -4407,13 +4646,12 @@ if st.session_state.active_mode == "teacher":
     if "teacher_active_tool" not in st.session_state:
         st.session_state.teacher_active_tool = "worksheets"
 
-    # 1. Συμπαγής Κεφαλίδα (1 γραμμή)
+    # 1. Συμπαγής Κεφαλίδα (1 γραμμή, χωρίς τεχνικές λεπτομέρειες)
     col_th1, col_th_back = st.columns([4.2, 0.9])
     with col_th1:
         st.markdown("""
         <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.25rem; flex-wrap: wrap;">
-            <span style="background: #1d4ed8; color: #ffffff; padding: 4px 13px; border-radius: 20px; font-size: 0.86rem; font-weight: 800;">👩‍🏫 Γραφείο Καθηγητή</span>
-            <span style="color: #475569; font-size: 0.84rem;">Απευθείας σύνδεσμος συναδέλφων: <code>?mode=teacher</code></span>
+            <span style="background: #1d4ed8; color: #ffffff; padding: 4px 14px; border-radius: 20px; font-size: 0.88rem; font-weight: 800;">👩‍🏫 Γραφείο Καθηγητή</span>
         </div>
         """, unsafe_allow_html=True)
     with col_th_back:
@@ -4427,7 +4665,7 @@ if st.session_state.active_mode == "teacher":
                 pass
             st.rerun()
 
-    # 2. Ενιαία Γραμμή Μαθήματος (1 φορά για ΟΛΑ τα εργαλεία — μηδέν επαναλήψεις)
+    # 2. Ενιαία Γραμμή Μαθήματος (1 φορά για ΟΛΑ τα εργαλεία)
     _ctx_g_col, _ctx_s_col, _ctx_t_col = st.columns([1.0, 1.8, 1.8])
     with _ctx_g_col:
         t_grade = st.selectbox(
@@ -4443,7 +4681,7 @@ if st.session_state.active_mode == "teacher":
     with _ctx_t_col:
         _default_focus = st.session_state.get("focused_chapter_label", "")
         specific_topic = st.text_input(
-            "📌 Θέμα / Παράγραφος (προαιρετικό)",
+            "📌 Θέμα",
             value=_default_focus,
             placeholder="π.χ. Πυθαγόρειο Θεώρημα, Ιουστινιανός...",
             key="t_ctx_topic",
@@ -4454,25 +4692,27 @@ if st.session_state.active_mode == "teacher":
     if specific_topic.strip():
         t_book_topics = f"ΕΠΙΛΕΓΜΕΝΟ ΘΕΜΑ: {specific_topic.strip()}\n{t_book_topics}"
 
-    # 3. Συμπαγές Πλέγμα 3×2 Εργαλείων (6 ισοϋψή, ευθυγραμμισμένα κουμπιά)
+    # 3. Καθαρή Διάταξη 2 Φάσεων: Διδασκαλία (πάνω) & Υποστήριξη / Αξιολόγηση (κάτω)
     _cur_tool = st.session_state.teacher_active_tool
+    st.markdown('<div style="font-size: 0.76rem; font-weight: 700; color: #334155; margin: 2px 0 4px 2px;">Διδασκαλία</div>', unsafe_allow_html=True)
     _r1c1, _r1c2, _r1c3 = st.columns(3)
     with _r1c1:
-        if st.button("📄 Φύλλο Word", type="primary" if _cur_tool == "worksheets" else "secondary", use_container_width=True, key="t_tile_worksheets"):
+        if st.button("📝 Φύλλο Εργασίας", type="primary" if _cur_tool == "worksheets" else "secondary", use_container_width=True, key="t_tile_worksheets"):
             st.session_state.teacher_active_tool = "worksheets"
             st.rerun()
     with _r1c2:
-        if st.button("🎬 Παρουσίαση 45'", type="primary" if _cur_tool == "lesson" else "secondary", use_container_width=True, key="t_tile_lesson"):
+        if st.button("🎬 Παρουσίαση", type="primary" if _cur_tool == "lesson" else "secondary", use_container_width=True, key="t_tile_lesson"):
             st.session_state.teacher_active_tool = "lesson"
             st.rerun()
     with _r1c3:
-        if st.button("🎮 Παιχνίδια Πίνακα (10)", type="primary" if _cur_tool == "board_games" else "secondary", use_container_width=True, key="t_tile_games"):
+        if st.button("🎮 Παιχνίδια Τάξης", type="primary" if _cur_tool == "board_games" else "secondary", use_container_width=True, key="t_tile_games"):
             st.session_state.teacher_active_tool = "board_games"
             st.rerun()
 
+    st.markdown('<div style="font-size: 0.76rem; font-weight: 700; color: #334155; margin: 6px 0 4px 2px;">Υποστήριξη & Αξιολόγηση</div>', unsafe_allow_html=True)
     _r2c1, _r2c2, _r2c3 = st.columns(3)
     with _r2c1:
-        if st.button("✂️ Απλοποιητής (ΕΑΕ)", type="primary" if _cur_tool == "simplifier" else "secondary", use_container_width=True, key="t_tile_simplifier"):
+        if st.button("✂️ Απλοποίηση Κειμένου", type="primary" if _cur_tool == "simplifier" else "secondary", use_container_width=True, key="t_tile_simplifier"):
             st.session_state.teacher_active_tool = "simplifier"
             st.rerun()
     with _r2c2:
@@ -4480,7 +4720,7 @@ if st.session_state.active_mode == "teacher":
             st.session_state.teacher_active_tool = "eval"
             st.rerun()
     with _r2c3:
-        if st.button("📡 Τάξη & Παρανοήσεις", type="primary" if _cur_tool == "classroom" else "secondary", use_container_width=True, key="t_tile_classroom"):
+        if st.button("📡 Εικόνα Τάξης", type="primary" if _cur_tool == "classroom" else "secondary", use_container_width=True, key="t_tile_classroom"):
             st.session_state.teacher_active_tool = "classroom"
             st.rerun()
 
@@ -4556,16 +4796,16 @@ if st.session_state.active_mode == "teacher":
     # ==========================================================
     if _cur_tool == "worksheets":
         ACTIVITY_OPTIONS = [
-            "📝 Διαβαθμισμένο Φύλλο Ασκήσεων (3 Βήματα)",
-            "🎯 Σύντομο Κριτήριο 15' (Τεστ)",
-            "🌟 Φύλλο Ειδικής Αγωγής (Πολύ Απλό)",
-            "👥 Ομαδική Δραστηριότητα / Mini-Project",
-            "💬 Ερωτήσεις Συζήτησης (Πίνακας)",
+            "📝 Φύλλο Ασκήσεων",
+            "🎯 Σύντομο Κριτήριο",
+            "🌟 Εύκολο Φύλλο",
+            "👥 Ομαδική Δραστηριότητα",
+            "💬 Ερωτήσεις Συζήτησης",
         ]
         DIFFICULTY_OPTIONS = [
-            "🟢 Απλό / Στήριξη (ΕΑΕ & Δυσκολίες)",
-            "🟡 Κανονικό Γυμνασίου (Βήμα 1 → 2 → 3)",
-            "🔵 Εμβάθυνση / Πρόκληση",
+            "🟢 Εύκολο",
+            "🟡 Κανονικό",
+            "🔵 Προχωρημένο",
         ]
 
         col_act, col_diff, col_num = st.columns([2.2, 1.4, 0.7])
@@ -4587,9 +4827,9 @@ if st.session_state.active_mode == "teacher":
 
         _opt_c1, _opt_c2 = st.columns(2)
         with _opt_c1:
-            inc_solutions = st.checkbox("✅ Λύσεις Καθηγητή (ξεχωριστή σελίδα Word)", value=True, key="t_inc_sol")
+            inc_solutions = st.checkbox("✅ Με Λύσεις", value=True, key="t_inc_sol")
         with _opt_c2:
-            inc_rubric = st.checkbox("📊 Σύντομη Κλίμακα Βαθμολόγησης (3 γραμμές)", value=False, key="t_inc_rub")
+            inc_rubric = st.checkbox("📊 Με Κλίμακα Βαθμολόγησης", value=False, key="t_inc_rub")
 
         generate_teacher_btn = st.button("✨ Δημιουργία Φύλλου Εργασίας", type="primary", use_container_width=True)
 
