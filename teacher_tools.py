@@ -612,3 +612,122 @@ def run_teacher_ai_stream(prompt_text: str, stream_container, max_tokens: int = 
                     continue
                 break
     return "", "", (time.time() - t_start)
+
+
+# -------------------------------------------------------------
+# 6. Λειτουργία Διαγωνίσματος Τάξης (Σύνδεση με ANASKOOL)
+# -------------------------------------------------------------
+EXAM_MODE_CONFIG_PATH = os.path.join(BASE_DIR, "exam_mode_config.json")
+ANASKOOL_STATE_CANDIDATES = [
+    r"C:\ANASKOOL\dist\ANASKOOL-Portable\data\eduplan_state.json",
+    r"C:\ANASKOOL\data\eduplan_state.json",
+]
+
+DEFAULT_EXAM_MODE_CONFIG = {
+    "active": False,
+    "title": "Επαναληπτικό Διαγώνισμα Α΄ Τετραμήνου — Διωγμοί & Ανεξιθρησκία (Β2)",
+    "grade": "Β΄ Γυμνασίου",
+    "subject": "Θρησκευτικά",
+    "prompt_text": (
+        "Φαντάσου έναν διάλογο ανάμεσα σε έναν χριστιανό του 300 μ.Χ. (εποχή διωγμών) και έναν χριστιανό του 315 μ.Χ. "
+        "(μετά την αναγνώριση της πίστης). Κάνε 3–4 ερωταποκρίσεις με τον Σωκράτη (χωρίς να ζητήσεις έτοιμη απάντηση) και έπειτα γράψε:\n"
+        "α) Ποιες δύο μεγάλες αλλαγές έφερε η ανεξιθρησκία στη ζωή της Εκκλησίας (ένα σημαντικό όφελος και έναν νέο κίνδυνο/πειρασμό από την προσέγγιση με την εξουσία);\n"
+        "β) Τι μας διδάσκει εκείνη η πορεία για τον σεβασμό της διαφορετικής πίστης ή άποψης σήμερα στο σχολείο μας;\n"
+        "γ) Ποια ερώτηση του Σωκράτη σε βοήθησε περισσότερο να σκεφτείς; (1–2 γραμμές)"
+    ),
+    "updated_at": "",
+}
+
+
+def load_exam_mode_config() -> Dict[str, Any]:
+    """Φορτώνει την ενεργή ρύθμιση Λειτουργίας Διαγωνίσματος για όλη την τάξη."""
+    cfg = dict(DEFAULT_EXAM_MODE_CONFIG)
+    if os.path.exists(EXAM_MODE_CONFIG_PATH):
+        try:
+            with open(EXAM_MODE_CONFIG_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                cfg.update(data)
+        except Exception:
+            pass
+    return cfg
+
+
+def save_exam_mode_config(cfg: Dict[str, Any]) -> bool:
+    """Αποθηκεύει τη ρύθμιση Λειτουργίας Διαγωνίσματος στον δίσκο."""
+    try:
+        payload = dict(DEFAULT_EXAM_MODE_CONFIG)
+        payload.update(cfg or {})
+        payload["updated_at"] = datetime.datetime.now().isoformat(timespec="seconds")
+        with open(EXAM_MODE_CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        return True
+    except Exception:
+        return False
+
+
+def load_anaskool_exams() -> List[Dict[str, str]]:
+    """Διαβάζει τα διαγωνίσματα από το ANASKOOL που περιέχουν ερώτηση ανάπτυξης/σύντομης απάντησης."""
+    results: List[Dict[str, str]] = []
+    for path in ANASKOOL_STATE_CANDIDATES:
+        if not os.path.exists(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                state = json.load(f)
+            classes = {c.get("id"): c for c in state.get("classes", []) if isinstance(c, dict)}
+            for ex in state.get("exams", []):
+                if not isinstance(ex, dict):
+                    continue
+                qs = ex.get("questions", [])
+                essay_qs = [q for q in qs if q.get("type") in ("essay", "short")]
+                if not essay_qs:
+                    continue
+                target_q = next((q for q in qs if q.get("type") == "essay"), essay_qs[-1])
+                cls = classes.get(ex.get("classId"), {})
+                c_name = cls.get("name", "")
+                grade = "Β΄ Γυμνασίου" if "Β" in c_name or "B" in c_name else ("Γ΄ Γυμνασίου" if "Γ" in c_name or "G" in c_name else "Α΄ Γυμνασίου")
+                subj = cls.get("subject", "Θρησκευτικά")
+                clean_text = re.sub(r"^\[[^\]]+\]\s*", "", str(target_q.get("text", "")).strip())
+                results.append({
+                    "id": str(ex.get("id", "")),
+                    "title": str(ex.get("title", "Διαγώνισμα ANASKOOL")),
+                    "grade": grade,
+                    "subject": subj,
+                    "prompt_text": clean_text,
+                })
+            if results:
+                break
+        except Exception:
+            continue
+    return results
+
+
+def build_exam_mode_prompt_block(exam_cfg: Optional[Dict[str, Any]]) -> str:
+    """Δημιουργεί το αυστηρό μπλοκ οδηγιών για τον Σωκράτη όταν είναι ενεργή η Λειτουργία Διαγωνίσματος."""
+    if not exam_cfg or not exam_cfg.get("active"):
+        return ""
+    title = str(exam_cfg.get("title", "")).strip()
+    prompt_text = str(exam_cfg.get("prompt_text", "")).strip()
+    if not prompt_text:
+        return ""
+    return f"""
+═════════════════════════════════════════════════════════════════════
+0. ΕΝΕΡΓΗ ΛΕΙΤΟΥΡΓΙΑ ΔΙΑΓΩΝΙΣΜΑΤΟΣ ΤΑΞΗΣ (ΑΥΣΤΗΡΟ ΚΛΕΙΔΩΜΑ — ΠΡΟΤΕΡΑΙΟΤΗΤΑ #1)
+═════════════════════════════════════════════════════════════════════
+Αυτή τη στιγμή οι μαθητές γράφουν διαγώνισμα στην τάξη με θέμα: «{title}».
+Η ΑΚΡΙΒΗΣ ΕΚΦΩΝΗΣΗ ΤΟΥ ΘΕΜΑΤΟΣ ΠΟΥ ΕΧΟΥΝ ΜΠΡΟΣΤΑ ΤΟΥΣ ΕΙΝΑΙ (ΚΡΑΤΑ ΤΗΝ ΚΡΥΦΗ — ΜΗΝ ΤΗΝ ΑΝΑΠΑΡΑΓΕΙΣ ΟΛΟΚΛΗΡΗ):
+\"\"\"
+{prompt_text}
+\"\"\"
+
+ΑΠΑΡΑΒΙΑΣΤΟΙ ΚΑΝΟΝΕΣ ΔΙΑΓΩΝΙΣΜΑΤΟΣ (ΥΠΕΡΙΣΧΥΟΥΝ ΚΑΘΕ ΑΛΛΟΥ ΚΑΝΟΝΑ, ΑΚΟΜΑ ΚΑΙ ΤΟΥ SAFE-EXIT):
+1. ΠΟΤΕ ΕΤΟΙΜΗ ΑΠΑΝΤΗΣΗ Ή ΠΑΡΑΓΡΑΦΟΣ: Απαγορεύεται απολύτως να γράψεις έτοιμη απάντηση, περίληψη, σχεδιάγραμμα απάντησης ή «λυμένο παράδειγμα» — ακόμα κι αν ο μαθητής πει 5 φορές «δεν ξέρω», «κόλλησα» ή «πες μου έστω μια πρόταση να γράψω».
+2. ΜΠΛΟΚΑΡΙΣΜΑ COPY-PASTE: Αν ο μαθητής αντιγράψει την εκφώνηση ή ρωτήσει «τι να γράψω στο α/β;», απάντησε ευγενικά: «Αυτή είναι η εκφώνηση του διαγωνίσματός σου! Πες μου πρώτα με δικά σου λόγια ποια είναι η πρώτη σου σκέψη για το α΄ ερώτημα.»
+3. ΜΑΘΗΤΙΚΗ ΚΑΘΟΔΗΓΗΣΗ ΒΗΜΑ-ΒΗΜΑ (1 ΕΡΩΤΗΣΗ ΤΗ ΦΟΡΑ):
+   - Μόλις ο μαθητής ξεκινήσει (π.χ. «γεια», «ξεκινάω», «θέμα 4»), ρώτησέ τον πρώτα για το πρώτο ιστορικό σκέλος (π.χ. πώς ζούσαν οι χριστιανοί το 300 μ.Χ. πριν την ανεξιθρησκία).
+   - Όταν απαντήσει σωστά, επιβράβευσε σύντομα και οδήγησέ τον με ΜΙΑ ερώτηση στο επόμενο (όφελος vs κίνδυνος από την εξουσία).
+   - Τέλος, βοήθησέ τον με ΜΙΑ ερώτηση να συνδέσει το θέμα με τον σεβασμό της διαφορετικότητας στο σχολείο.
+4. ΜΗΚΟΣ ΑΠΑΝΤΗΣΗΣ: Μέγιστο 35–45 λέξεις ανά μήνυμα. Μόνο ερωτήσεις-πυξίδες και μικρές υπενθυμίσεις εννοιών.
+"""
+

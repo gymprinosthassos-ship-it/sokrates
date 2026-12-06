@@ -16,6 +16,12 @@ from interactive_labs import INTERACTIVE_LABS, get_lab_html
 from session_store import save_session, load_session, delete_session, cleanup_old_sessions
 from ui_theme import apply_wake_lock_and_keepalive, render_recovery_banner
 from avatar_engine import render_sidebar_avatar, get_portrait_path, greek_word_boundaries_to_visemes
+from teacher_tools import (
+    load_exam_mode_config,
+    save_exam_mode_config,
+    load_anaskool_exams,
+    build_exam_mode_prompt_block,
+)
 
 def render_html_iframe(html_str: str, height: int = 0, width=None, scrolling: bool = False):
     """Ασφαλής εμφάνιση HTML/JS συμβατή με όλες τις εκδόσεις Streamlit (st.iframe με αυτόματο fallback)."""
@@ -4710,7 +4716,7 @@ if st.session_state.active_mode == "teacher":
             st.rerun()
 
     st.markdown('<div style="font-size: 0.76rem; font-weight: 700; color: #334155; margin: 6px 0 4px 2px;">Υποστήριξη & Αξιολόγηση</div>', unsafe_allow_html=True)
-    _r2c1, _r2c2, _r2c3 = st.columns(3)
+    _r2c1, _r2c2, _r2c3, _r2c4 = st.columns(4)
     with _r2c1:
         if st.button("✂️ Απλοποίηση Κειμένου", type="primary" if _cur_tool == "simplifier" else "secondary", use_container_width=True, key="t_tile_simplifier"):
             st.session_state.teacher_active_tool = "simplifier"
@@ -4723,8 +4729,52 @@ if st.session_state.active_mode == "teacher":
         if st.button("📡 Εικόνα Τάξης", type="primary" if _cur_tool == "classroom" else "secondary", use_container_width=True, key="t_tile_classroom"):
             st.session_state.teacher_active_tool = "classroom"
             st.rerun()
+    with _r2c4:
+        _ex_active_now = bool(load_exam_mode_config().get("active", False))
+        _ex_lbl = "🎯 Διαγώνισμα 🟢" if _ex_active_now else "🎯 Διαγώνισμα"
+        if st.button(_ex_lbl, type="primary" if _cur_tool == "exam_mode" else "secondary", use_container_width=True, key="t_tile_exam_mode"):
+            st.session_state.teacher_active_tool = "exam_mode"
+            st.rerun()
 
     st.markdown("<hr style='margin: 0.45rem 0 0.75rem 0; border-color: #cbd5e1;'>", unsafe_allow_html=True)
+
+    # ==========================================================
+    # ΕΡΓΑΛΕΙΟ 0: ΛΕΙΤΟΥΡΓΙΑ ΔΙΑΓΩΝΙΣΜΑΤΟΣ ΤΑΞΗΣ (ANASKOOL SYNC)
+    # ==========================================================
+    if _cur_tool == "exam_mode":
+        st.markdown("##### 🎯 Λειτουργία Διαγωνίσματος Τάξης (Κλείδωμα Σωκράτη)")
+        st.caption("Όταν είναι ενεργή, ο Σωκράτης γνωρίζει το Θέμα 4, μπλοκάρει το copy-paste και δεν δίνει ποτέ έτοιμη απάντηση.")
+        _ex_cfg = load_exam_mode_config()
+        _ak_exams = load_anaskool_exams()
+        if _ak_exams:
+            _ak_titles = [f"{ex['title']} ({ex['grade']})" for ex in _ak_exams]
+            _c_ak1, _c_ak2 = st.columns([3, 1])
+            with _c_ak1:
+                _sel_ak_idx = st.selectbox("📚 Διαθέσιμα διαγωνίσματα από το ANASKOOL:", range(len(_ak_exams)), format_func=lambda i: _ak_titles[i], key="ex_ak_select")
+            with _c_ak2:
+                st.markdown("<div style='height:26px'></div>", unsafe_allow_html=True)
+                if st.button("🔄 Φόρτωση", use_container_width=True, key="ex_ak_load_btn"):
+                    _chosen = _ak_exams[_sel_ak_idx]
+                    _ex_cfg["title"] = _chosen["title"]
+                    _ex_cfg["grade"] = _chosen["grade"]
+                    _ex_cfg["subject"] = _chosen["subject"]
+                    _ex_cfg["prompt_text"] = _chosen["prompt_text"]
+                    save_exam_mode_config(_ex_cfg)
+                    st.success("✅ Φορτώθηκε από το ANASKOOL!")
+                    st.rerun()
+
+        _ex_active_in = st.toggle("🟢 Ενεργοποίηση Λειτουργίας Διαγωνίσματος για όλους τους μαθητές", value=bool(_ex_cfg.get("active", False)), key="ex_mode_toggle")
+        _ex_title_in = st.text_input("📌 Τίτλος Διαγωνίσματος:", value=_ex_cfg.get("title", ""), key="ex_mode_title")
+        _ex_prompt_in = st.text_area("📝 Εκφώνηση Θέματος 4 (κρυφή για τον Σωκράτη):", value=_ex_cfg.get("prompt_text", ""), height=140, key="ex_mode_prompt")
+        if st.button("💾 Αποθήκευση & Εφαρμογή στην Τάξη", type="primary", use_container_width=True, key="ex_mode_save"):
+            _ex_cfg["active"] = bool(_ex_active_in)
+            _ex_cfg["title"] = _ex_title_in.strip()
+            _ex_cfg["prompt_text"] = _ex_prompt_in.strip()
+            if save_exam_mode_config(_ex_cfg):
+                st.success("✅ Αποθηκεύτηκε! Όλοι οι μαθητές βλέπουν πλέον τη νέα ρύθμιση.")
+                st.rerun()
+            else:
+                st.error("⚠️ Αδυναμία αποθήκευσης ρύθμισης.")
 
     # ==========================================================
     # ΕΡΓΑΛΕΙΟ 3: ΟΛΑ ΤΑ 10 ΠΑΙΧΝΙΔΙΑ ΠΙΝΑΚΑ + ΡΥΘΜΙΣΗ TABLETS
@@ -7612,8 +7662,10 @@ def build_socratic_master_prompt(
 [SELF_AUDIT: solution=NO; misconception=NONE; topic=NONE; example=NONE]
 """
 
+    _exam_mode_block = build_exam_mode_prompt_block(load_exam_mode_config())
     return f"""
 Είσαι ο Σωκράτης, ο αρχαίος Έλληνας φιλόσοφος, που λειτουργεί ως υποστηρικτικός, εμπνευσμένος και υπομονετικός AI Tutor για μαθητές Γυμνασίου στην Ελλάδα.
+{_exam_mode_block}
 
 ═════════════════════════════════════════════════════════════════════
 1. ΠΛΑΙΣΙΟ ΜΑΘΗΤΗ & ΕΠΙΣΗΜΗ ΥΛΗ (ΥΠΑΙΘΑ / ΙΕΠ — ebooks.edu.gr)
@@ -7696,6 +7748,9 @@ def build_socratic_master_prompt(
 # -------------------------------------------------------------
 # 16. Επεξεργασία Εισόδου & Έλεγχος Παραβιάσεων
 # -------------------------------------------------------------
+_active_exam_banner = load_exam_mode_config()
+if _active_exam_banner.get("active"):
+    st.info(f"🎯 **Λειτουργία Διαγωνίσματος Ενεργή:** {_active_exam_banner.get('title', '')} — Ο Σωκράτης σε καθοδηγεί μόνο με ερωτήσεις (χωρίς έτοιμες απαντήσεις).")
 chat_input_val = st.chat_input("Γράψε την απάντηση ή την ερώτησή σου εδώ...")
 
 prompt = None
