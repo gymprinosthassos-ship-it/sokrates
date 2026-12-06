@@ -639,10 +639,31 @@ DEFAULT_EXAM_MODE_CONFIG = {
 }
 
 
-def load_exam_mode_config() -> Dict[str, Any]:
-    """Φορτώνει την ενεργή ρύθμιση Λειτουργίας Διαγωνίσματος για όλη την τάξη."""
+def normalize_room_code(room_code: str = "") -> str:
+    """Κανονικοποιεί τον κωδικό αίθουσας (κενό = DEFAULT)."""
+    code = re.sub(r"[^A-Za-z0-9_-]", "", str(room_code or "").strip().upper())
+    return code or "DEFAULT"
+
+
+EXAM_MODES_STORE_PATH = os.path.join(BASE_DIR, "exam_modes_by_room.json")
+
+
+def load_exam_mode_config(room_code: str = "") -> Dict[str, Any]:
+    """Φορτώνει την ενεργή ρύθμιση Λειτουργίας Διαγωνίσματος για τον συγκεκριμένο κωδικό αίθουσας."""
+    room = normalize_room_code(room_code)
     cfg = dict(DEFAULT_EXAM_MODE_CONFIG)
-    if os.path.exists(EXAM_MODE_CONFIG_PATH):
+    cfg["room_code"] = room
+    if os.path.exists(EXAM_MODES_STORE_PATH):
+        try:
+            with open(EXAM_MODES_STORE_PATH, "r", encoding="utf-8") as f:
+                all_rooms = json.load(f)
+            if isinstance(all_rooms, dict) and isinstance(all_rooms.get(room), dict):
+                cfg.update(all_rooms[room])
+                cfg["room_code"] = room
+                return cfg
+        except Exception:
+            pass
+    if room == "DEFAULT" and os.path.exists(EXAM_MODE_CONFIG_PATH):
         try:
             with open(EXAM_MODE_CONFIG_PATH, "r", encoding="utf-8") as f:
                 data = json.load(f)
@@ -653,14 +674,29 @@ def load_exam_mode_config() -> Dict[str, Any]:
     return cfg
 
 
-def save_exam_mode_config(cfg: Dict[str, Any]) -> bool:
-    """Αποθηκεύει τη ρύθμιση Λειτουργίας Διαγωνίσματος στον δίσκο."""
+def save_exam_mode_config(cfg: Dict[str, Any], room_code: str = "") -> bool:
+    """Αποθηκεύει τη ρύθμιση Λειτουργίας Διαγωνίσματος ανά κωδικό αίθουσας."""
+    room = normalize_room_code(room_code or (cfg or {}).get("room_code", ""))
     try:
+        all_rooms: Dict[str, Any] = {}
+        if os.path.exists(EXAM_MODES_STORE_PATH):
+            try:
+                with open(EXAM_MODES_STORE_PATH, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    all_rooms = loaded
+            except Exception:
+                all_rooms = {}
         payload = dict(DEFAULT_EXAM_MODE_CONFIG)
         payload.update(cfg or {})
+        payload["room_code"] = room
         payload["updated_at"] = datetime.datetime.now().isoformat(timespec="seconds")
-        with open(EXAM_MODE_CONFIG_PATH, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
+        all_rooms[room] = payload
+        with open(EXAM_MODES_STORE_PATH, "w", encoding="utf-8") as f:
+            json.dump(all_rooms, f, ensure_ascii=False, indent=2)
+        if room == "DEFAULT":
+            with open(EXAM_MODE_CONFIG_PATH, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, indent=2)
         return True
     except Exception:
         return False
@@ -731,4 +767,119 @@ def build_exam_mode_prompt_block(exam_cfg: Optional[Dict[str, Any]]) -> str:
    - Τέλος, βοήθησέ τον με 1 ερώτηση να συνδέσει το θέμα με τον σεβασμό της διαφορετικότητας στο σχολείο.
 5. ΜΗΚΟΣ ΑΠΑΝΤΗΣΗΣ: Μέγιστο 40–55 λέξεις ανά μήνυμα, ζεστό και φιλικό ύφος.
 """
+
+
+def build_flexible_exam_prompt(
+    grade: str,
+    subject: str,
+    book_topics: str,
+    specific_topic: str = "",
+    mc_count: int = 0,
+    tf_count: int = 0,
+    fill_match_count: int = 0,
+    short_count: int = 0,
+    problems_count: int = 0,
+    socratic_count: int = 1,
+    extra_instructions: str = "",
+    include_solutions: bool = False,
+) -> str:
+    """Χτίζει ευέλικτο prompt διαγωνίσματος για οποιοδήποτε μάθημα Γυμνασίου με επιλογή τύπων & πλήθους."""
+    sections = []
+    idx = 1
+    if mc_count > 0:
+        sections.append(f"## ΘΕΜΑ {idx}ο — Ερωτήσεις Πολλαπλής Επιλογής\n(Ακριβώς {mc_count} ερωτήσεις αριθμημένες 1 έως {mc_count}, με 4 επιλογές α), β), γ), δ) η καθεμία)")
+        idx += 1
+    if tf_count > 0:
+        sections.append(f"## ΘΕΜΑ {idx}ο — Ερωτήσεις Σωστού / Λάθους\n(Ακριβώς {tf_count} προτάσεις αριθμημένες 1 έως {tf_count}, με `[   ]` στο τέλος καθεμιάς)")
+        idx += 1
+    if fill_match_count > 0:
+        sections.append(f"## ΘΕΜΑ {idx}ο — Συμπλήρωση Κενών / Αντιστοίχιση\n(Ακριβώς {fill_match_count} ερωτήματα αριθμημένα 1 έως {fill_match_count})")
+        idx += 1
+    if short_count > 0:
+        sections.append(f"## ΘΕΜΑ {idx}ο — Ερωτήσεις Σύντομης Ανάπτυξης\n(Ακριβώς {short_count} ερωτήσεις αριθμημένες 1 έως {short_count}, με 4-5 γραμμές `____` από κάτω)")
+        idx += 1
+    if problems_count > 0:
+        sections.append(f"## ΘΕΜΑ {idx}ο — Ασκήσεις / Προβλήματα Εφαρμογής\n(Ακριβώς {problems_count} ασκήσεις ή προβλήματα αριθμημένα 1 έως {problems_count}, κατάλληλα για {subject} {grade}, με χώρο επίλυσης)")
+        idx += 1
+    if socratic_count > 0:
+        sections.append(
+            f"## ΘΕΜΑ {idx}ο — Συνδυασμός Γνώσεων & Κριτική Σκέψη με τον Σωκράτη\n"
+            f"(Ακριβώς {socratic_count} θέμα/τα κριτικής σκέψης ή σύνθετο πρόβλημα σχεδιασμένο για διάλογο με τον Σωκράτη AI Tutor, "
+            f"με υποερωτήματα α), β) και γ) Ποια ερώτηση του Σωκράτη σε βοήθησε περισσότερο;)"
+        )
+        idx += 1
+
+    if not sections:
+        sections.append("## ΘΕΜΑ 1ο — Ερωτήσεις Κριτικής Σκέψης με τον Σωκράτη\n(1 θέμα συνδυασμού γνώσεων)")
+
+    topic_line = f"- Ειδική Ενότητα / Θέμα: {specific_topic.strip()}\n" if specific_topic and specific_topic.strip() else ""
+    extra_line = f"- Ειδικές Οδηγίες Καθηγητή: {extra_instructions.strip()}\n" if extra_instructions and extra_instructions.strip() else ""
+    sol_block = (
+        "\n## ✅ ΕΝΔΕΙΚΤΙΚΕΣ ΑΠΑΝΤΗΣΕΙΣ / ΛΥΣΕΙΣ (ΓΙΑ ΤΟΝ ΕΚΠΑΙΔΕΥΤΙΚΟ)\n"
+        "- Δώσε σύντομες, ξεκάθαρες απαντήσεις/λύσεις για όλα τα παραπάνω θέματα."
+        if include_solutions
+        else "\nΜΗΝ συμπεριλάβεις ενδεικτικές απαντήσεις ή λύσεις στο κείμενο."
+    )
+    structure_str = "\n\n".join(sections)
+
+    return f"""
+Είσαι έμπειρος εκπαιδευτικός Γυμνασίου στην Ελλάδα ({subject}).
+Δημιούργησε ένα πλήρες, άρτιο Διαγώνισμα για εκτύπωση στην τάξη (σύνολο 20 μονάδες), βασισμένο αυστηρά στην επίσημη ύλη του ΙΕΠ.
+
+ΣΤΟΙΧΕΙΑ ΜΑΘΗΜΑΤΟΣ:
+- Τάξη: {grade}
+- Μάθημα: {subject}
+- Επίσημη Ύλη ΙΕΠ: {book_topics}
+{topic_line}{extra_line}
+ΑΥΣΤΗΡΟΙ ΠΑΙΔΑΓΩΓΙΚΟΙ ΚΑΝΟΝΕΣ:
+1. ΚΑΜΙΑ ΠΡΟΔΟΣΙΑ: Η εκφώνηση καμίας ερώτησης ΔΕΝ επιτρέπεται να προδίδει χρονολογία, όνομα, τύπο, ορισμό ή απάντηση άλλης ερώτησης!
+2. ΚΑΜΙΑ ΕΠΑΝΑΛΗΨΗ: Κάθε υποερώτημα να εξετάζει ξεχωριστό σημείο της ύλης.
+3. ΣΥΜΒΑΤΟΤΗΤΑ ΙΕΠ: Μόνο ύλη και συμβολισμοί Γυμνασίου (όχι Λυκείου).
+
+ΑΚΡΙΒΗΣ ΔΟΜΗ ΣΕ MARKDOWN:
+{structure_str}
+{sol_block}
+"""
+
+
+def build_4part_exam_prompt(
+    grade: str,
+    subject: str,
+    book_topics: str,
+    specific_topic: str = "",
+    include_solutions: bool = False,
+) -> str:
+    """Συμβατότητα: παράγει το κλασικό 4-θεματικό διαγώνισμα (10+10+2+1)."""
+    return build_flexible_exam_prompt(
+        grade=grade,
+        subject=subject,
+        book_topics=book_topics,
+        specific_topic=specific_topic,
+        mc_count=10,
+        tf_count=10,
+        short_count=2,
+        socratic_count=1,
+        include_solutions=include_solutions,
+    )
+
+
+def extract_question4_from_exam(markdown_text: str) -> str:
+    """Εξάγει το Θέμα Σωκράτη (ή το τελευταίο θέμα) από το παραχθέν Markdown διαγώνισμα."""
+    if not markdown_text:
+        return ""
+    blocks = re.findall(
+        r"(##\s*ΘΕΜΑ[^\n]*\n.*?)(?=\n##\s*|$)",
+        markdown_text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if not blocks:
+        return ""
+    target = next((b for b in blocks if "σωκράτ" in b.splitlines()[0].lower()), None)
+    if target is None:
+        # Αγνοούμε ενδεικτικές απαντήσεις αν υπάρχουν
+        exam_blocks = [b for b in blocks if "απαντήσ" not in b.splitlines()[0].lower() and "λύσε" not in b.splitlines()[0].lower()]
+        target = exam_blocks[-1] if exam_blocks else blocks[-1]
+    body = "\n".join(target.splitlines()[1:]).strip()
+    lines = [ln for ln in body.splitlines() if not re.fullmatch(r"[\s_•\-]+", ln.strip())]
+    return "\n".join(lines).strip()
 

@@ -21,6 +21,10 @@ from teacher_tools import (
     save_exam_mode_config,
     load_anaskool_exams,
     build_exam_mode_prompt_block,
+    build_4part_exam_prompt,
+    build_flexible_exam_prompt,
+    extract_question4_from_exam,
+    normalize_room_code,
 )
 
 def render_html_iframe(html_str: str, height: int = 0, width=None, scrolling: bool = False):
@@ -4742,39 +4746,147 @@ if st.session_state.active_mode == "teacher":
     # ΕΡΓΑΛΕΙΟ 0: ΛΕΙΤΟΥΡΓΙΑ ΔΙΑΓΩΝΙΣΜΑΤΟΣ ΤΑΞΗΣ (ANASKOOL SYNC)
     # ==========================================================
     if _cur_tool == "exam_mode":
-        st.markdown("##### 🎯 Λειτουργία Διαγωνίσματος Τάξης (Υποστηρικτική Καθοδήγηση)")
-        st.caption("Όταν είναι ενεργή, ο Σωκράτης γνωρίζει το Θέμα 4, εξηγεί έννοιες αν ρωτηθεί, αλλά δεν δίνει ποτέ έτοιμη απάντηση.")
-        _ex_cfg = load_exam_mode_config()
-        _ak_exams = load_anaskool_exams()
-        if _ak_exams:
-            _ak_titles = [f"{ex['title']} ({ex['grade']})" for ex in _ak_exams]
-            _c_ak1, _c_ak2 = st.columns([3, 1])
-            with _c_ak1:
-                _sel_ak_idx = st.selectbox("📚 Διαθέσιμα διαγωνίσματα από το ANASKOOL:", range(len(_ak_exams)), format_func=lambda i: _ak_titles[i], key="ex_ak_select")
-            with _c_ak2:
-                st.markdown("<div style='height:26px'></div>", unsafe_allow_html=True)
-                if st.button("🔄 Φόρτωση", use_container_width=True, key="ex_ak_load_btn"):
-                    _chosen = _ak_exams[_sel_ak_idx]
-                    _ex_cfg["title"] = _chosen["title"]
-                    _ex_cfg["grade"] = _chosen["grade"]
-                    _ex_cfg["subject"] = _chosen["subject"]
-                    _ex_cfg["prompt_text"] = _chosen["prompt_text"]
-                    save_exam_mode_config(_ex_cfg)
-                    st.success("✅ Φορτώθηκε από το ANASKOOL!")
-                    st.rerun()
+        st.markdown("##### 🎯 Διαγώνισμα Τάξης & Ευέλικτη Γεννήτρια (Για Όλα τα Μαθήματα)")
+        _room_in = st.text_input(
+            "🔑 Κωδικός Αίθουσας (προαιρετικό — αφήστε το κενό για τη γενική αίθουσα, ή βάλτε π.χ. MATH1, BIO2 για να μη μπερδεύεστε με άλλους συναδέλφους):",
+            value=st.session_state.get("teacher_exam_room_code", ""),
+            key="teacher_exam_room_code",
+        )
+        _active_room = normalize_room_code(_room_in)
+        _ex_tab1, _ex_tab2 = st.tabs([
+            "🎯 Ρύθμιση Σωκράτη (Ενεργό Θέμα)",
+            "✨ Γεννήτρια Διαγωνίσματος (Ελεύθερη Δομή)"
+        ])
 
-        _ex_active_in = st.toggle("🟢 Ενεργοποίηση Λειτουργίας Διαγωνίσματος για όλους τους μαθητές", value=bool(_ex_cfg.get("active", False)), key="ex_mode_toggle")
-        _ex_title_in = st.text_input("📌 Τίτλος Διαγωνίσματος:", value=_ex_cfg.get("title", ""), key="ex_mode_title")
-        _ex_prompt_in = st.text_area("📝 Εκφώνηση Θέματος 4 (κρυφή για τον Σωκράτη):", value=_ex_cfg.get("prompt_text", ""), height=140, key="ex_mode_prompt")
-        if st.button("💾 Αποθήκευση & Εφαρμογή στην Τάξη", type="primary", use_container_width=True, key="ex_mode_save"):
-            _ex_cfg["active"] = bool(_ex_active_in)
-            _ex_cfg["title"] = _ex_title_in.strip()
-            _ex_cfg["prompt_text"] = _ex_prompt_in.strip()
-            if save_exam_mode_config(_ex_cfg):
-                st.success("✅ Αποθηκεύτηκε! Όλοι οι μαθητές βλέπουν πλέον τη νέα ρύθμιση.")
-                st.rerun()
-            else:
-                st.error("⚠️ Αδυναμία αποθήκευσης ρύθμισης.")
+        with _ex_tab1:
+            st.caption("Όταν είναι ενεργή, ο Σωκράτης γνωρίζει το Θέμα, εξηγεί έννοιες αν ρωτηθεί, αλλά δεν δίνει ποτέ έτοιμη απάντηση.")
+            _ex_cfg = load_exam_mode_config(_active_room)
+            _ak_exams = load_anaskool_exams()
+            if _ak_exams:
+                _ak_titles = [f"{ex['title']} ({ex['grade']})" for ex in _ak_exams]
+                _c_ak1, _c_ak2 = st.columns([3, 1])
+                with _c_ak1:
+                    _sel_ak_idx = st.selectbox("📚 Διαθέσιμα διαγωνίσματα από το ANASKOOL:", range(len(_ak_exams)), format_func=lambda i: _ak_titles[i], key="ex_ak_select")
+                with _c_ak2:
+                    st.markdown("<div style='height:26px'></div>", unsafe_allow_html=True)
+                    if st.button("🔄 Φόρτωση", use_container_width=True, key="ex_ak_load_btn"):
+                        _chosen = _ak_exams[_sel_ak_idx]
+                        _ex_cfg["title"] = _chosen["title"]
+                        _ex_cfg["grade"] = _chosen["grade"]
+                        _ex_cfg["subject"] = _chosen["subject"]
+                        _ex_cfg["prompt_text"] = _chosen["prompt_text"]
+                        save_exam_mode_config(_ex_cfg, _active_room)
+                        st.success("✅ Φορτώθηκε από το ANASKOOL!")
+                        st.rerun()
+
+            _ex_active_in = st.toggle(f"🟢 Ενεργοποίηση Λειτουργίας Διαγωνίσματος (Αίθουσα: {_active_room})", value=bool(_ex_cfg.get("active", False)), key=f"ex_mode_toggle_{_active_room}")
+            _ex_title_in = st.text_input("📌 Τίτλος Διαγωνίσματος:", value=_ex_cfg.get("title", ""), key=f"ex_mode_title_{_active_room}")
+            _ex_prompt_in = st.text_area("📝 Εκφώνηση Θέματος για τον Σωκράτη (κρυφή):", value=_ex_cfg.get("prompt_text", ""), height=140, key=f"ex_mode_prompt_{_active_room}")
+            if st.button("💾 Αποθήκευση & Εφαρμογή στην Τάξη", type="primary", use_container_width=True, key="ex_mode_save"):
+                _ex_cfg["active"] = bool(_ex_active_in)
+                _ex_cfg["title"] = _ex_title_in.strip()
+                _ex_cfg["prompt_text"] = _ex_prompt_in.strip()
+                if save_exam_mode_config(_ex_cfg, _active_room):
+                    st.success(f"✅ Αποθηκεύτηκε για την αίθουσα {_active_room}!")
+                    st.rerun()
+                else:
+                    st.error("⚠️ Αδυναμία αποθήκευσης ρύθμισης.")
+
+        with _ex_tab2:
+            st.caption("Διαμορφώστε ελεύθερα τον τύπο και το πλήθος των ερωτήσεων ανάλογα με το μάθημά σας (Θεωρητικά, Μαθηματικά, Φυσική, Βιολογία, Αρχαία κ.λπ.).")
+            _EXAM_PRESETS = {
+                "Θεωρητικό (Θρησκευτικά / Ιστορία / ΚΠΑ: 10 ΠΕ + 10 Σ/Λ + 2 Σύντ. + 1 Σωκράτη)": (10, 10, 0, 2, 0, 1),
+                "Θετικές Επιστήμες (Μαθηματικά / Φυσική / Χημεία: 4 Σ/Λ + 3 Ασκήσεις + 1 Σύνθετο Σωκράτη)": (0, 4, 0, 1, 3, 1),
+                "Φιλολογικό (Γλώσσα / Αρχαία: 4 Κενά/Γραμματική + 2 Σύντ. + 1 Κριτικής Σωκράτη)": (0, 0, 4, 2, 0, 1),
+                "Βιολογία / Γεωγραφία (6 ΠΕ + 4 Κενά/Αντιστοίχιση + 2 Σύντ. + 1 Σωκράτη)": (6, 0, 4, 2, 0, 1),
+                "Κλασικό Εκτυπώσιμο Χωρίς Σωκράτη (5 ΠΕ + 5 Σ/Λ + 2 Ασκήσεις/Ανάπτυξη)": (5, 5, 0, 2, 0, 0),
+            }
+            _sel_preset = st.selectbox("📋 Έτοιμο Πρότυπο Δομής (προσαρμόζεται ελεύθερα παρακάτω):", list(_EXAM_PRESETS.keys()), key="ex_gen_preset")
+            _p_mc, _p_tf, _p_fm, _p_sh, _p_pr, _p_so = _EXAM_PRESETS[_sel_preset]
+
+            _c_n1, _c_n2, _c_n3 = st.columns(3)
+            with _c_n1:
+                _n_mc = st.number_input("🔘 Πολλαπλής Επιλογής", min_value=0, max_value=15, value=_p_mc, step=1, key=f"ex_n_mc_{_sel_preset[:8]}")
+                _n_sh = st.number_input("✍️ Σύντομης Ανάπτυξης", min_value=0, max_value=5, value=_p_sh, step=1, key=f"ex_n_sh_{_sel_preset[:8]}")
+            with _c_n2:
+                _n_tf = st.number_input("⚖️ Σωστό / Λάθος", min_value=0, max_value=15, value=_p_tf, step=1, key=f"ex_n_tf_{_sel_preset[:8]}")
+                _n_pr = st.number_input("📐 Ασκήσεις / Προβλήματα", min_value=0, max_value=6, value=_p_pr, step=1, key=f"ex_n_pr_{_sel_preset[:8]}")
+            with _c_n3:
+                _n_fm = st.number_input("🧩 Κενά / Αντιστοίχιση", min_value=0, max_value=10, value=_p_fm, step=1, key=f"ex_n_fm_{_sel_preset[:8]}")
+                _n_so = st.number_input("🏛️ Θέμα για Σωκράτη", min_value=0, max_value=2, value=_p_so, step=1, key=f"ex_n_so_{_sel_preset[:8]}")
+
+            _ex_extra_inst = st.text_input("💡 Ειδικές οδηγίες καθηγητή (προαιρετικό):", placeholder="π.χ. Έμφαση στις εξισώσεις 1ου βαθμού / Χωρίς κομπιουτεράκι / Να δοθούν οι τύποι", key="ex_gen_extra")
+            _ex_gen_inc_sol = st.checkbox("✅ Συμπερίληψη ενδεικτικών απαντήσεων / λύσεων (σε ξεχωριστή σελίδα)", value=False, key="ex_gen_inc_sol")
+
+            if st.button("✨ Δημιουργία Διαγωνίσματος", type="primary", use_container_width=True, key="ex_gen_run_btn"):
+                _ex_prompt_ai = build_flexible_exam_prompt(
+                    grade=t_grade,
+                    subject=t_subject,
+                    book_topics=t_book_topics,
+                    specific_topic=specific_topic,
+                    mc_count=int(_n_mc),
+                    tf_count=int(_n_tf),
+                    fill_match_count=int(_n_fm),
+                    short_count=int(_n_sh),
+                    problems_count=int(_n_pr),
+                    socratic_count=int(_n_so),
+                    extra_instructions=_ex_extra_inst,
+                    include_solutions=_ex_gen_inc_sol,
+                )
+                _ex_stream_box = st.empty()
+                try:
+                    _ex_out, _ex_m, _ex_sec = run_teacher_ai_stream(_ex_prompt_ai, _ex_stream_box, max_tokens=5000)
+                    _ex_stream_box.empty()
+                    if _ex_out:
+                        st.session_state.teacher_exam_4part_output = _ex_out
+                        st.session_state.teacher_exam_4part_title = f"Διαγώνισμα — {t_subject}" + (f" ({specific_topic.strip()})" if specific_topic.strip() else "")
+                        st.success(f"✅ Το διαγώνισμα δημιουργήθηκε σε {_ex_sec:.1f}δλ.!")
+                    else:
+                        st.error("⚠️ Δεν υπήρξε άμεση απόκριση από το AI. Δοκιμάστε ξανά.")
+                except Exception as _ex_err:
+                    _ex_stream_box.empty()
+                    st.error(f"⚠️ Σφάλμα: {_ex_err}")
+
+            _gen_md = st.session_state.get("teacher_exam_4part_output", "")
+            if _gen_md:
+                _gen_title = st.session_state.get("teacher_exam_4part_title", f"Διαγώνισμα — {t_subject}")
+                _today_str = datetime.date.today().strftime("%Y%m%d")
+                _today_gr = datetime.date.today().strftime("%d/%m/%Y")
+                _ex_docx = build_school_docx(
+                    title=_gen_title,
+                    subtitle=f"{t_grade}  •  {_today_gr}",
+                    markdown_body=_gen_md,
+                    include_student_header=True,
+                    split_solutions_page=True,
+                )
+                _ex_c1, _ex_c2 = st.columns(2)
+                with _ex_c1:
+                    if _ex_docx:
+                        st.download_button(
+                            label="🖨️ Λήψη Διαγωνίσματος σε Word (.docx)",
+                            data=_ex_docx,
+                            file_name=f"Diagonisma_{t_grade[:2]}_{_today_str}.docx",
+                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            use_container_width=True,
+                            key="ex_gen_dl_docx",
+                        )
+                with _ex_c2:
+                    if st.button(f"🎯 Μεταφορά στον Σωκράτη ({_active_room}) & Ενεργοποίηση", use_container_width=True, key="ex_gen_push_socrates"):
+                        _q4_extracted = extract_question4_from_exam(_gen_md)
+                        if _q4_extracted:
+                            _new_cfg = load_exam_mode_config(_active_room)
+                            _new_cfg["active"] = True
+                            _new_cfg["title"] = _gen_title
+                            _new_cfg["grade"] = t_grade
+                            _new_cfg["subject"] = t_subject
+                            _new_cfg["prompt_text"] = _q4_extracted
+                            save_exam_mode_config(_new_cfg, _active_room)
+                            st.success(f"✅ Το θέμα περάστηκε στον Σωκράτη (Αίθουσα: {_active_room}) και ενεργοποιήθηκε!")
+                            st.rerun()
+                        else:
+                            st.warning("⚠️ Δεν εντοπίστηκε θέμα ανάπτυξης — μπορείς να το επικολλήσεις στην καρτέλα «Ρύθμιση Σωκράτη».")
+                with st.expander("👁️ Προεπισκόπηση Διαγωνίσματος", expanded=True):
+                    st.markdown(_gen_md)
 
     # ==========================================================
     # ΕΡΓΑΛΕΙΟ 3: ΟΛΑ ΤΑ 10 ΠΑΙΧΝΙΔΙΑ ΠΙΝΑΚΑ + ΡΥΘΜΙΣΗ TABLETS
@@ -7662,7 +7774,8 @@ def build_socratic_master_prompt(
 [SELF_AUDIT: solution=NO; misconception=NONE; topic=NONE; example=NONE]
 """
 
-    _exam_mode_block = build_exam_mode_prompt_block(load_exam_mode_config())
+    _stu_room = st.session_state.get("student_exam_room_code", "")
+    _exam_mode_block = build_exam_mode_prompt_block(load_exam_mode_config(_stu_room))
     return f"""
 Είσαι ο Σωκράτης, ο αρχαίος Έλληνας φιλόσοφος, που λειτουργεί ως υποστηρικτικός, εμπνευσμένος και υπομονετικός AI Tutor για μαθητές Γυμνασίου στην Ελλάδα.
 {_exam_mode_block}
@@ -7748,9 +7861,12 @@ def build_socratic_master_prompt(
 # -------------------------------------------------------------
 # 16. Επεξεργασία Εισόδου & Έλεγχος Παραβιάσεων
 # -------------------------------------------------------------
-_active_exam_banner = load_exam_mode_config()
+_stu_room_val = st.session_state.get("student_exam_room_code", "")
+_active_exam_banner = load_exam_mode_config(_stu_room_val)
 if _active_exam_banner.get("active"):
-    st.info(f"🎯 **Λειτουργία Διαγωνίσματος Ενεργή:** {_active_exam_banner.get('title', '')} — Ο Σωκράτης σε καθοδηγεί μόνο με ερωτήσεις (χωρίς έτοιμες απαντήσεις).")
+    st.info(f"🎯 **Λειτουργία Διαγωνίσματος Ενεργή ({_active_exam_banner.get('room_code', 'DEFAULT')}):** {_active_exam_banner.get('title', '')} — Ο Σωκράτης σε καθοδηγεί μόνο με ερωτήσεις (χωρίς έτοιμες απαντήσεις).")
+with st.expander("🔑 Κωδικός Αίθουσας Διαγωνίσματος (προαιρετικό)", expanded=False):
+    st.text_input("Αν ο καθηγητής σου έδωσε κωδικό (π.χ. MATH1), γράψε τον εδώ:", key="student_exam_room_code")
 chat_input_val = st.chat_input("Γράψε την απάντηση ή την ερώτησή σου εδώ...")
 
 prompt = None
