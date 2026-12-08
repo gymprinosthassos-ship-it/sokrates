@@ -763,6 +763,13 @@ st.markdown("""
         margin: 0 !important;
         padding: 0 !important;
     }
+    /* Ελεύθερη επιλογή & αντιγραφή/επικόλληση (copy/paste) στη συνομιλία και στο πλαίσιο διαλόγου */
+    [data-testid="stChatMessage"],
+    [data-testid="stChatMessage"] p,
+    [data-testid="stChatInput"] textarea {
+        user-select: text !important;
+        -webkit-user-select: text !important;
+    }
 
     /* Ισορροπημένες αποστάσεις (gaps) για άνετη πλοήγηση */
     [data-testid="stVerticalBlock"],
@@ -7405,11 +7412,81 @@ for i, msg in enumerate(st.session_state.messages):
     with st.chat_message(msg["role"], avatar=msg_avatar):
         if "image_bytes" in msg and msg["image_bytes"]:
             st.image(msg["image_bytes"], caption="📷 Φωτογραφία άσκησης", width=280)
-        st.markdown(msg["content"])
+
+        if msg["role"] == "user" and st.session_state.get("editing_msg_idx") == i:
+            edited_val = st.text_area(
+                "✏️ Επεξεργασία ερωτήματος (υποστηρίζει Copy/Paste):",
+                value=msg["content"],
+                height=90,
+                key=f"edit_msg_area_{i}",
+            )
+            ec1, ec2, _ec3 = st.columns([1.8, 1.2, 3.0])
+            with ec1:
+                if st.button("📤 Αποστολή ξανά", type="primary", use_container_width=True, key=f"save_edit_msg_{i}"):
+                    cleaned_edit = (edited_val or "").strip()
+                    if cleaned_edit:
+                        st.session_state.messages = st.session_state.messages[:i]
+                        st.session_state.editing_msg_idx = None
+                        st.session_state.pending_prompt = cleaned_edit
+                        st.rerun()
+            with ec2:
+                if st.button("❌ Ακύρωση", use_container_width=True, key=f"cancel_edit_msg_{i}"):
+                    st.session_state.editing_msg_idx = None
+                    st.rerun()
+        else:
+            st.markdown(msg["content"])
+            if msg["role"] == "user":
+                _uc1, _uc2, _uc3 = st.columns([1.15, 1.15, 4.7])
+                with _uc1:
+                    if st.button("✏️ Επεξεργασία", key=f"edit_msg_btn_{i}", help="Τροποποίησε αυτό το ερώτημα και στείλε το ξανά", use_container_width=True):
+                        st.session_state.editing_msg_idx = i
+                        st.rerun()
+                with _uc2:
+                    if st.button("📋 Αντιγραφή", key=f"copy_msg_btn_{i}", help="Αντιγραφή κειμένου για επικόλληση (Ctrl+V)", use_container_width=True):
+                        st.session_state._copy_clip_payload = msg["content"]
+                        st.toast("✅ Αντιγράφηκε! Κάνε Επικόλληση (Ctrl+V) στο πλαίσιο διαλόγου.", icon="📋")
+
         if msg.get("live_visual_card"):
             render_live_visual_card_markdown(msg["live_visual_card"], selected_grade, selected_subject)
         if msg["role"] == "assistant" and i == len(st.session_state.messages) - 1:
             render_tts_widget(msg["content"], msg_idx=i)
+
+# Εκτέλεση αντιγραφής στο πρόχειρο (Clipboard) με fallback για όλους τους browsers/tablets
+if st.session_state.get("_copy_clip_payload"):
+    _clip_js = json.dumps(st.session_state.pop("_copy_clip_payload"), ensure_ascii=False)
+    render_html_iframe(
+        f"""
+        <script>
+        (function() {{
+            const txt = {_clip_js};
+            const win = window.parent || window;
+            const doc = win.document || document;
+            if (win.navigator && win.navigator.clipboard && win.navigator.clipboard.writeText) {{
+                win.navigator.clipboard.writeText(txt).catch(function() {{
+                    const ta = doc.createElement('textarea');
+                    ta.value = txt;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    doc.body.appendChild(ta);
+                    ta.select();
+                    try {{ doc.execCommand('copy'); }} catch(e) {{}}
+                    doc.body.removeChild(ta);
+                }});
+            }} else {{
+                const ta = doc.createElement('textarea');
+                ta.value = txt;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                doc.body.appendChild(ta);
+                ta.select();
+                try {{ doc.execCommand('copy'); }} catch(e) {{}}
+                doc.body.removeChild(ta);
+            }}
+        }})();
+        </script>
+        """,
+        height=0,
+    )
 
 
 # -------------------------------------------------------------
@@ -7635,6 +7712,7 @@ with col_h_new:
         st.session_state.socratic_audits = []
         st.session_state.current_image = None
         st.session_state.pending_prompt = None
+        st.session_state.editing_msg_idx = None
         st.rerun()
 
 if st.session_state.get("session_recovered"):
