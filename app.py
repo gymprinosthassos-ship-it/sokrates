@@ -8351,6 +8351,9 @@ if prompt:
             except Exception as e:
                 st.error(f"⚠️ Παρουσιάστηκε πρόβλημα επικοινωνίας: {e}")
 
+            if success:
+                st.rerun()
+
 # Κενός χώρος & αυτόματο σκρολάρισμα στο τελευταίο μήνυμα όταν εξελίσσεται η συζήτηση
 if len(st.session_state.messages) > 1:
     _msg_cnt = len(st.session_state.messages)
