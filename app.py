@@ -770,6 +770,16 @@ st.markdown("""
         user-select: text !important;
         -webkit-user-select: text !important;
     }
+    /* Μικρά, διακριτικά κουμπάκια εικονιδίου (✏️ / 📋) κάτω από τα μηνύματα του χρήστη */
+    [class*="st-key-edit_msg_btn_"] button,
+    [class*="st-key-copy_msg_btn_"] button {
+        padding: 1px 6px !important;
+        min-height: 24px !important;
+        height: 24px !important;
+        font-size: 0.78rem !important;
+        border-radius: 7px !important;
+        line-height: 1 !important;
+    }
 
     /* Ισορροπημένες αποστάσεις (gaps) για άνετη πλοήγηση */
     [data-testid="stVerticalBlock"],
@@ -7436,15 +7446,15 @@ for i, msg in enumerate(st.session_state.messages):
         else:
             st.markdown(msg["content"])
             if msg["role"] == "user":
-                _uc1, _uc2, _uc3 = st.columns([1.15, 1.15, 4.7])
+                _uc1, _uc2, _uc3 = st.columns([0.55, 0.55, 8.9])
                 with _uc1:
-                    if st.button("✏️ Επεξεργασία", key=f"edit_msg_btn_{i}", help="Τροποποίησε αυτό το ερώτημα και στείλε το ξανά", use_container_width=True):
+                    if st.button("✏️", key=f"edit_msg_btn_{i}", help="Επεξεργασία ερωτήματος"):
                         st.session_state.editing_msg_idx = i
                         st.rerun()
                 with _uc2:
-                    if st.button("📋 Αντιγραφή", key=f"copy_msg_btn_{i}", help="Αντιγραφή κειμένου για επικόλληση (Ctrl+V)", use_container_width=True):
+                    if st.button("📋", key=f"copy_msg_btn_{i}", help="Αντιγραφή (Copy)"):
                         st.session_state._copy_clip_payload = msg["content"]
-                        st.toast("✅ Αντιγράφηκε! Κάνε Επικόλληση (Ctrl+V) στο πλαίσιο διαλόγου.", icon="📋")
+                        st.toast("✅ Αντιγράφηκε!", icon="📋")
 
         if msg.get("live_visual_card"):
             render_live_visual_card_markdown(msg["live_visual_card"], selected_grade, selected_subject)
