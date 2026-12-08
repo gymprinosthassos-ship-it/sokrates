@@ -8353,9 +8353,48 @@ if prompt:
             except Exception as e:
                 st.error(f"⚠️ Παρουσιάστηκε πρόβλημα επικοινωνίας: {e}")
 
-# Κενός χώρος στο τέλος ΜΟΝΟ όταν έχει ξεκινήσει συζήτηση, ώστε στο 1ο άνοιγμα να φαίνεται ολόκληρο το καλωσόρισμα από την κορυφή
+# Κενός χώρος & αυτόματο σκρολάρισμα στο τελευταίο μήνυμα όταν εξελίσσεται η συζήτηση
 if len(st.session_state.messages) > 1:
-    st.markdown('<div style="height: 85px;"></div>', unsafe_allow_html=True)
+    _msg_cnt = len(st.session_state.messages)
+    st.markdown('<div id="socrates-chat-bottom-anchor" style="height: 115px;"></div>', unsafe_allow_html=True)
+    if st.session_state.get("editing_msg_idx") is None:
+        render_html_iframe(
+            f"""
+            <script>
+            // auto-scroll-turn-{_msg_cnt}
+            (function() {{
+                const win = window.parent || window;
+                const doc = win.document;
+                function scrollBottomNow() {{
+                    try {{
+                        const anchor = doc.getElementById('socrates-chat-bottom-anchor');
+                        if (anchor && anchor.scrollIntoView) {{
+                            anchor.scrollIntoView({{ behavior: 'smooth', block: 'end' }});
+                        }}
+                        const containers = [
+                            doc.querySelector('[data-testid="stMain"]'),
+                            doc.querySelector('section.stMain'),
+                            doc.querySelector('[data-testid="stAppViewContainer"]'),
+                            doc.querySelector('section.main'),
+                            doc.documentElement,
+                            doc.body
+                        ];
+                        containers.forEach(function(el) {{
+                            if (el && el.scrollHeight > el.clientHeight) {{
+                                el.scrollTop = el.scrollHeight;
+                            }}
+                        }});
+                        win.scrollTo({{ top: doc.body.scrollHeight, behavior: 'smooth' }});
+                    }} catch(e) {{}}
+                }}
+                scrollBottomNow();
+                setTimeout(scrollBottomNow, 160);
+                setTimeout(scrollBottomNow, 480);
+            }})();
+            </script>
+            """,
+            height=0,
+        )
 else:
     render_html_iframe(
         """
