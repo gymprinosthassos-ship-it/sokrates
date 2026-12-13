@@ -115,39 +115,61 @@ ANASKALLI_LOGO_URI = get_avatar_base64(ANASKALLI_LOGO_PATH)
 # -------------------------------------------------------------
 # 1. Ρύθμιση Σελίδας & Εικονιδίου (Favicon Σωκράτη παντού)
 # -------------------------------------------------------------
-def _load_page_icon(path):
-    if isinstance(path, str) and os.path.exists(path):
-        try:
-            from PIL import Image
-            return Image.open(path)
-        except Exception:
-            return path
-    return "🧔"
+@st.cache_data(show_spinner=False)
+def _build_favicon_data_uri(path: str, size: int = 128) -> str | None:
+    """Δημιουργεί συμπαγές PNG data URI (128x128) από το εικονίδιο του banner
+    ώστε να λειτουργεί αξιόπιστα ως favicon/σελιδοδείκτης τόσο τοπικά όσο και στο Streamlit Cloud."""
+    if not isinstance(path, str) or not os.path.exists(path):
+        return None
+    try:
+        from PIL import Image
+        with Image.open(path) as img:
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGBA")
+            resampling = getattr(Image, "Resampling", Image).LANCZOS
+            img_resized = img.resize((size, size), resampling)
+            buf = io.BytesIO()
+            img_resized.save(buf, format="PNG", optimize=True)
+            b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+            return f"data:image/png;base64,{b64}"
+    except Exception:
+        return None
+
+FAVICON_DATA_URI = _build_favicon_data_uri(avatar_image, size=128)
 
 st.set_page_config(
     page_title="Σωκράτης — AI Tutor Γυμνασίου",
-    page_icon=_load_page_icon(avatar_image),
+    page_icon=FAVICON_DATA_URI or "🧔",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Επιβολή του εικονιδίου του Σωκράτη σε καρτέλες, σελιδοδείκτες (Firefox) & κινητά
-if AVATAR_DATA_URI:
+# Επιβολή του εικονιδίου του Σωκράτη σε καρτέλες, σελιδοδείκτες & κινητά
+_EFFECTIVE_FAVICON_URI = FAVICON_DATA_URI or AVATAR_DATA_URI
+if _EFFECTIVE_FAVICON_URI:
     render_html_iframe(
         f"""
         <script>
         (function() {{
-            const doc = window.parent ? window.parent.document : document;
-            const head = doc.head || doc.getElementsByTagName("head")[0];
-            if (!head) return;
-            const uri = "{AVATAR_DATA_URI}";
-            doc.querySelectorAll('link[rel*="icon"]').forEach(el => el.remove());
-            ["icon", "shortcut icon", "apple-touch-icon"].forEach(rel => {{
-                const link = doc.createElement("link");
-                link.rel = rel;
-                link.type = "image/png";
-                link.href = uri;
-                head.appendChild(link);
+            const uri = "{_EFFECTIVE_FAVICON_URI}";
+            const mime = uri.startsWith("data:image/jpeg") ? "image/jpeg" : "image/png";
+            const targets = [];
+            try {{ if (window.top && window.top.document) targets.push(window.top.document); }} catch (e) {{}}
+            try {{ if (window.parent && window.parent.document && !targets.includes(window.parent.document)) targets.push(window.parent.document); }} catch (e) {{}}
+            if (!targets.includes(document)) targets.push(document);
+            targets.forEach(function(doc) {{
+                try {{
+                    const head = doc.head || doc.getElementsByTagName("head")[0];
+                    if (!head) return;
+                    doc.querySelectorAll('link[rel*="icon"]').forEach(function(el) {{ el.remove(); }});
+                    ["icon", "shortcut icon", "apple-touch-icon"].forEach(function(rel) {{
+                        const link = doc.createElement("link");
+                        link.rel = rel;
+                        link.type = mime;
+                        link.href = uri;
+                        head.appendChild(link);
+                    }});
+                }} catch (e) {{}}
             }});
         }})();
         </script>
