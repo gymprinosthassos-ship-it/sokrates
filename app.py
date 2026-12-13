@@ -4209,10 +4209,9 @@ with st.sidebar:
                     <div style="width: 42px; height: 42px; border-radius: 10px; border: 1.5px solid #d97706; background: #1e293b; overflow: hidden; box-shadow: 0 2px 8px rgba(217, 119, 6, 0.30); flex-shrink: 0;">
                         <img src="{ANASKALLI_LOGO_URI}" alt="ANASKALLI Logo" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
                     </div>
-                    <div style="min-width: 0; line-height: 1.25;">
-                        <div style="font-size: 0.80rem; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Αναστάσιος Καλλίνικος</div>
-                        <div style="font-size: 0.70rem; font-weight: 600; color: #475569;">Καθηγητής</div>
-                        <div style="margin-top: 2px; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.9px; color: #b45309; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    <div style="min-width: 0; line-height: 1.3;">
+                        <div style="font-size: 0.82rem; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Αναστάσιος Καλλίνικος</div>
+                        <div style="margin-top: 2px; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.9px; color: #b45309; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                             ANASKALLI <span style="font-size: 0.60rem; font-weight: 600; letter-spacing: 0.2px; color: #64748b; text-transform: none;">&bull; Creator Edition</span>
                         </div>
                     </div>
