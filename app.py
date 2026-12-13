@@ -4200,13 +4200,22 @@ with st.sidebar:
     if st.button("🛡️ Δήλωση Διαφάνειας", key="side_btn_transparency", use_container_width=True, help="Πληροφορίες συμμόρφωσης GDPR, προστασίας ανηλίκων & EU AI Act"):
         show_compliance_dialog()
 
-    # Επίσημο Λογότυπο Δημιουργού ANASKALLI τέρμα κάτω στο μενού (ολόκληρο & ευδιάκριτο)
+    # Επίσημο Λογότυπο Δημιουργού ANASKALLI τέρμα κάτω στο μενού (όπως στο ANASKOOL)
     if ANASKALLI_LOGO_URI:
         st.markdown(
             f"""
-            <div style="display: flex; justify-content: center; margin-top: 8px; margin-bottom: 2px;">
-                <div style="background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 62%, #dbeafe 100%); border: 2px solid #1d4ed8; border-radius: 12px; padding: 4px 10px; box-shadow: inset 0 2px 1px rgba(255,255,255,0.96), 0 4px 0 #1e3a8a, 0 7px 14px rgba(29, 78, 216, 0.24); display: inline-flex; align-items: center; justify-content: center;">
-                    <img src="{ANASKALLI_LOGO_URI}" alt="ANASKALLI" style="height: 54px; width: auto; display: block; border-radius: 6px;" />
+            <div style="margin-top: 8px; margin-bottom: 4px;">
+                <div title="Δημιουργία: Αναστάσιος Καλλίνικος (ANASKALLI • Creator Edition)" style="background: linear-gradient(135deg, rgba(217, 119, 6, 0.14) 0%, rgba(255, 255, 255, 0.95) 100%); border: 1.5px solid rgba(217, 119, 6, 0.45); border-radius: 12px; padding: 8px 10px; box-shadow: 0 3px 10px rgba(217, 119, 6, 0.16); display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 42px; height: 42px; border-radius: 10px; border: 1.5px solid #d97706; background: #1e293b; overflow: hidden; box-shadow: 0 2px 8px rgba(217, 119, 6, 0.30); flex-shrink: 0;">
+                        <img src="{ANASKALLI_LOGO_URI}" alt="ANASKALLI Logo" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+                    </div>
+                    <div style="min-width: 0; line-height: 1.25;">
+                        <div style="font-size: 0.80rem; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Αναστάσιος Καλλίνικος</div>
+                        <div style="font-size: 0.70rem; font-weight: 600; color: #475569;">Καθηγητής</div>
+                        <div style="margin-top: 2px; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.9px; color: #b45309; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            ANASKALLI <span style="font-size: 0.60rem; font-weight: 600; letter-spacing: 0.2px; color: #64748b; text-transform: none;">&bull; Creator Edition</span>
+                        </div>
+                    </div>
                 </div>
             </div>
             """,
