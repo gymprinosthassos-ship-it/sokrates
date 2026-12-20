@@ -7981,10 +7981,6 @@ def build_socratic_master_prompt(
 # -------------------------------------------------------------
 # 16. Επεξεργασία Εισόδου & Έλεγχος Παραβιάσεων
 # -------------------------------------------------------------
-_stu_room_val = st.session_state.get("student_exam_room_code", "")
-_active_exam_banner = load_exam_mode_config(_stu_room_val)
-if _active_exam_banner.get("active"):
-    st.info(f"🎯 **Λειτουργία Διαγωνίσματος Ενεργή ({_active_exam_banner.get('room_code', 'DEFAULT')}):** {_active_exam_banner.get('title', '')} — Ο Σωκράτης σε καθοδηγεί μόνο με ερωτήσεις (χωρίς έτοιμες απαντήσεις).")
 chat_input_val = st.chat_input("Γράψε την απάντηση ή την ερώτησή σου εδώ...")
 
 prompt = None

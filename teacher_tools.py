@@ -655,28 +655,24 @@ def load_exam_mode_config(room_code: str = "") -> Dict[str, Any]:
     room = normalize_room_code(room_code)
     cfg = dict(DEFAULT_EXAM_MODE_CONFIG)
     cfg["room_code"] = room
-    for store_path in (EXAM_MODES_STORE_PATH, _LEGACY_EXAM_MODES_STORE_PATH):
-        if os.path.exists(store_path):
-            try:
-                with open(store_path, "r", encoding="utf-8") as f:
-                    all_rooms = json.load(f)
-                if isinstance(all_rooms, dict) and isinstance(all_rooms.get(room), dict):
-                    cfg.update(all_rooms[room])
-                    cfg["room_code"] = room
-                    return cfg
-            except Exception:
-                pass
-    if room == "DEFAULT":
-        for cfg_path in (EXAM_MODE_CONFIG_PATH, _LEGACY_EXAM_MODE_CONFIG_PATH):
-            if os.path.exists(cfg_path):
-                try:
-                    with open(cfg_path, "r", encoding="utf-8") as f:
-                        data = json.load(f)
-                    if isinstance(data, dict):
-                        cfg.update(data)
-                        break
-                except Exception:
-                    pass
+    if os.path.exists(EXAM_MODES_STORE_PATH):
+        try:
+            with open(EXAM_MODES_STORE_PATH, "r", encoding="utf-8") as f:
+                all_rooms = json.load(f)
+            if isinstance(all_rooms, dict) and isinstance(all_rooms.get(room), dict):
+                cfg.update(all_rooms[room])
+                cfg["room_code"] = room
+                return cfg
+        except Exception:
+            pass
+    if room == "DEFAULT" and os.path.exists(EXAM_MODE_CONFIG_PATH):
+        try:
+            with open(EXAM_MODE_CONFIG_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                cfg.update(data)
+        except Exception:
+            pass
     return cfg
 
 
