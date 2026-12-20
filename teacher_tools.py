@@ -771,6 +771,13 @@ def build_exam_mode_prompt_block(exam_cfg: Optional[Dict[str, Any]]) -> str:
 """
 
 
+def get_current_school_year_gr(today: Optional[datetime.date] = None) -> str:
+    """Επιστρέφει δυναμικά το τρέχον ελληνικό σχολικό έτος (π.χ. 2025-2026 από Σεπτέμβριο έως Αύγουστο)."""
+    d = today or datetime.date.today()
+    start_y = d.year if d.month >= 9 else d.year - 1
+    return f"{start_y}-{start_y + 1}"
+
+
 def build_flexible_exam_prompt(
     grade: str,
     subject: str,
@@ -832,6 +839,10 @@ def build_flexible_exam_prompt(
             f"4. ΑΥΣΤΗΡΗ ΣΥΜΒΑΤΟΤΗΤΑ ΤΑΞΗΣ: ΟΛΕΣ οι ερωτήσεις να ανήκουν αυστηρά στην επίσημη ύλη ΙΕΠ της τάξης {grade} ({subject}) και ποτέ σε άλλη τάξη."
         )
 
+    today_d = datetime.date.today()
+    today_gr = today_d.strftime("%d/%m/%Y")
+    school_year = get_current_school_year_gr(today_d)
+
     extra_line = f"- Ειδικές Οδηγίες Καθηγητή: {extra_instructions.strip()}\n" if extra_instructions and extra_instructions.strip() else ""
     sol_block = (
         "\n## ✅ ΕΝΔΕΙΚΤΙΚΕΣ ΑΠΑΝΤΗΣΕΙΣ / ΛΥΣΕΙΣ (ΓΙΑ ΤΟΝ ΕΚΠΑΙΔΕΥΤΙΚΟ)\n"
@@ -848,6 +859,8 @@ def build_flexible_exam_prompt(
 ΣΤΟΙΧΕΙΑ ΜΑΘΗΜΑΤΟΣ:
 - Τάξη: {grade}
 - Μάθημα: {subject}
+- Σχολικό Έτος: {school_year}
+- Τρέχουσα Ημερομηνία: {today_gr}
 {syllabus_block}
 {extra_line}
 ΑΥΣΤΗΡΟΙ ΠΑΙΔΑΓΩΓΙΚΟΙ ΚΑΝΟΝΕΣ:
@@ -855,6 +868,7 @@ def build_flexible_exam_prompt(
 2. ΚΑΜΙΑ ΕΠΑΝΑΛΗΨΗ: Κάθε υποερώτημα να εξετάζει ξεχωριστό σημείο της ύλης.
 3. ΣΥΜΒΑΤΟΤΗΤΑ ΙΕΠ: Μόνο ύλη και συμβολισμοί Γυμνασίου (όχι Λυκείου).
 {scope_rule}
+5. ΤΡΕΧΟΥΣΑ ΗΜΕΡΟΜΗΝΙΑ & ΣΧΟΛΙΚΟ ΕΤΟΣ: Αν βάλεις κεφαλίδα διαγωνίσματος, χρησιμοποίησε ΑΠΟΚΛΕΙΣΤΙΚΑ το τρέχον σχολικό έτος {school_year} και την ημερομηνία {today_gr} (ΠΟΤΕ παλαιότερα σχολικά έτη όπως 2023-2024).
 
 ΑΚΡΙΒΗΣ ΔΟΜΗ ΣΕ MARKDOWN:
 {structure_str}

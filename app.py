@@ -4899,11 +4899,14 @@ if st.session_state.active_mode == "teacher":
             _gen_md = st.session_state.get("teacher_exam_4part_output", "")
             if _gen_md:
                 _gen_title = st.session_state.get("teacher_exam_4part_title", f"Διαγώνισμα — {t_subject}")
-                _today_str = datetime.date.today().strftime("%Y%m%d")
-                _today_gr = datetime.date.today().strftime("%d/%m/%Y")
+                _today_d = datetime.date.today()
+                _today_str = _today_d.strftime("%Y%m%d")
+                _today_gr = _today_d.strftime("%d/%m/%Y")
+                _sy_start = _today_d.year if _today_d.month >= 9 else _today_d.year - 1
+                _school_year_gr = f"{_sy_start}-{_sy_start + 1}"
                 _ex_docx = build_school_docx(
                     title=_gen_title,
-                    subtitle=f"{t_grade}  •  {_today_gr}",
+                    subtitle=f"{t_grade}  •  Σχολ. Έτος {_school_year_gr}  •  {_today_gr}",
                     markdown_body=_gen_md,
                     include_student_header=True,
                     split_solutions_page=True,
