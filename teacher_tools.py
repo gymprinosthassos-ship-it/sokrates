@@ -532,8 +532,8 @@ def build_school_docx(
             continue
 
         if split_solutions_page and not solutions_page_broken:
-            up = line.upper()
-            if any(k in up for k in ["ΕΝΔΕΙΚΤΙΚΕΣ ΑΠΑΝΤΗΣΕΙΣ", "ΑΠΑΝΤΗΣΕΙΣ & ΛΥΣΕΙΣ", "ΛΥΣΕΙΣ:", "ΚΡΙΤΗΡΙΑ ΑΞΙΟΛΟΓΗΣΗΣ"]):
+            up_norm = normalize_text(line).upper()
+            if any(k in up_norm for k in ["ΕΝΔΕΙΚΤΙΚΕΣ ΑΠΑΝΤΗΣΕΙΣ", "ΑΠΑΝΤΗΣΕΙΣ / ΛΥΣΕΙΣ", "ΑΠΑΝΤΗΣΕΙΣ & ΛΥΣΕΙΣ", "ΛΥΣΕΙΣ:", "ΚΡΙΤΗΡΙΑ ΑΞΙΟΛΟΓΗΣΗΣ"]):
                 doc.add_page_break()
                 solutions_page_broken = True
 
@@ -617,7 +617,8 @@ def run_teacher_ai_stream(prompt_text: str, stream_container, max_tokens: int = 
 # -------------------------------------------------------------
 # 6. Λειτουργία Διαγωνίσματος Τάξης (Σύνδεση με ANASKOOL)
 # -------------------------------------------------------------
-EXAM_MODE_CONFIG_PATH = os.path.join(BASE_DIR, "exam_mode_config.json")
+EXAM_MODE_CONFIG_PATH = os.path.join(WRITABLE_DATA_DIR, "socrates_exam_mode_config.json")
+_LEGACY_EXAM_MODE_CONFIG_PATH = os.path.join(BASE_DIR, "exam_mode_config.json")
 ANASKOOL_STATE_CANDIDATES = [
     r"C:\ANASKOOL\dist\ANASKOOL-Portable\data\eduplan_state.json",
     r"C:\ANASKOOL\data\eduplan_state.json",
@@ -645,7 +646,8 @@ def normalize_room_code(room_code: str = "") -> str:
     return code or "DEFAULT"
 
 
-EXAM_MODES_STORE_PATH = os.path.join(BASE_DIR, "exam_modes_by_room.json")
+EXAM_MODES_STORE_PATH = os.path.join(WRITABLE_DATA_DIR, "socrates_exam_modes_by_room.json")
+_LEGACY_EXAM_MODES_STORE_PATH = os.path.join(BASE_DIR, "exam_modes_by_room.json")
 
 
 def load_exam_mode_config(room_code: str = "") -> Dict[str, Any]:
@@ -653,24 +655,28 @@ def load_exam_mode_config(room_code: str = "") -> Dict[str, Any]:
     room = normalize_room_code(room_code)
     cfg = dict(DEFAULT_EXAM_MODE_CONFIG)
     cfg["room_code"] = room
-    if os.path.exists(EXAM_MODES_STORE_PATH):
-        try:
-            with open(EXAM_MODES_STORE_PATH, "r", encoding="utf-8") as f:
-                all_rooms = json.load(f)
-            if isinstance(all_rooms, dict) and isinstance(all_rooms.get(room), dict):
-                cfg.update(all_rooms[room])
-                cfg["room_code"] = room
-                return cfg
-        except Exception:
-            pass
-    if room == "DEFAULT" and os.path.exists(EXAM_MODE_CONFIG_PATH):
-        try:
-            with open(EXAM_MODE_CONFIG_PATH, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict):
-                cfg.update(data)
-        except Exception:
-            pass
+    for store_path in (EXAM_MODES_STORE_PATH, _LEGACY_EXAM_MODES_STORE_PATH):
+        if os.path.exists(store_path):
+            try:
+                with open(store_path, "r", encoding="utf-8") as f:
+                    all_rooms = json.load(f)
+                if isinstance(all_rooms, dict) and isinstance(all_rooms.get(room), dict):
+                    cfg.update(all_rooms[room])
+                    cfg["room_code"] = room
+                    return cfg
+            except Exception:
+                pass
+    if room == "DEFAULT":
+        for cfg_path in (EXAM_MODE_CONFIG_PATH, _LEGACY_EXAM_MODE_CONFIG_PATH):
+            if os.path.exists(cfg_path):
+                try:
+                    with open(cfg_path, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    if isinstance(data, dict):
+                        cfg.update(data)
+                        break
+                except Exception:
+                    pass
     return cfg
 
 
@@ -762,9 +768,9 @@ def build_exam_mode_prompt_block(exam_cfg: Optional[Dict[str, Any]]) -> str:
 2. ΕΞΗΓΗΣΗ ΕΝΝΟΙΩΝ ΑΝ ΖΗΤΗΘΕΙ: Αν ο μαθητής ρωτήσει τι σημαίνει μια έννοια ή ένα γεγονός (π.χ. «τι είναι η ανεξιθρησκία;» ή «τι άλλαξε το 313 μ.Χ.;»), ΜΗΝ τον μπλοκάρεις! Εξήγησέ το ζεστά σε 1–2 σύντομες προτάσεις και αμέσως κάνε του 1 ερώτηση για να το συνδέσει μόνος του με το Θέμα 4.
 3. ΑΝ ΚΟΛΛΗΣΕΙ Ή ΚΑΝΕΙ COPY-PASTE: Αντιμετώπισέ τον με χιούμορ και ενθάρρυνση (όχι απότομα): δώσε του ένα μικρό στοιχείο (hint) ή 2 απλές επιλογές σκέψης (Α ή Β) ώστε να ξεκολλήσει, αλλά να διατυπώσει ο ίδιος τη δική του απάντηση.
 4. ΡΟΗ ΒΗΜΑ-ΒΗΜΑ (1 ΕΡΩΤΗΣΗ ΤΗ ΦΟΡΑ):
-   - Μόλις ξεκινήσει, ρώτησέ τον πρώτα για το ιστορικό σκέλος (πώς ζούσαν οι χριστιανοί πριν vs μετά την αναγνώριση).
-   - Έπειτα οδήγησέ τον με 1 ερώτηση στο όφελος και στον κίνδυνο από την εξουσία.
-   - Τέλος, βοήθησέ τον με 1 ερώτηση να συνδέσει το θέμα με τον σεβασμό της διαφορετικότητας στο σχολείο.
+   - Μόλις ξεκινήσει ο μαθητής, ζήτα του πρώτα να εντοπίσει το βασικό γεγονός, έννοια ή δεδομένο του θέματος «{title}» με δικά του λόγια.
+   - Έπειτα οδήγησέ τον με 1 στοχευμένη ερώτηση τη φορά στα επιμέρους υποερωτήματα της εκφώνησης (αίτια, συνέπειες, σύγκριση ή βήματα επίλυσης).
+   - Τέλος, βοήθησέ τον με 1 ερώτηση να συνθέσει το συμπέρασμά του ή να το συνδέσει με τη σημερινή ζωή, χωρίς να του γράψεις ποτέ έτοιμο κείμενο.
 5. ΜΗΚΟΣ ΑΠΑΝΤΗΣΗΣ: Μέγιστο 40–55 λέξεις ανά μήνυμα, ζεστό και φιλικό ύφος.
 """
 
@@ -894,8 +900,11 @@ def extract_question4_from_exam(markdown_text: str) -> str:
         return ""
     target = next((b for b in blocks if "σωκράτ" in b.splitlines()[0].lower()), None)
     if target is None:
-        # Αγνοούμε ενδεικτικές απαντήσεις αν υπάρχουν
-        exam_blocks = [b for b in blocks if "απαντήσ" not in b.splitlines()[0].lower() and "λύσε" not in b.splitlines()[0].lower()]
+        # Αγνοούμε ενδεικτικές απαντήσεις αν υπάρχουν (χωρίς εξάρτηση από τόνους)
+        exam_blocks = [
+            b for b in blocks
+            if "απαντησ" not in normalize_text(b.splitlines()[0]) and "λυσε" not in normalize_text(b.splitlines()[0])
+        ]
         target = exam_blocks[-1] if exam_blocks else blocks[-1]
     body = "\n".join(target.splitlines()[1:]).strip()
     lines = [ln for ln in body.splitlines() if not re.fullmatch(r"[\s_•\-]+", ln.strip())]
